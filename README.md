@@ -4,6 +4,12 @@ A self-hosted portal for assessing database estates before migration to the clou
 
 **Project site:** https://prjelesi.github.io/DBMigrationAssist/
 
+The [static project site](site/index.html) introduces the assessment workflow,
+engine validation status, network boundaries, Azure deployment, and local setup. Its workspace
+and evidence previews are illustrative, not live assessments. It opens in a
+light theme, with an optional dark-mode toggle. Changes under
+`site/` deploy to GitHub Pages when merged to `main`.
+
 Licensed under [MIT](LICENSE). See [contribution guidance](CONTRIBUTING.md),
 the [security policy](SECURITY.md), and [third-party notices](THIRD_PARTY_NOTICES.md).
 The toolkit is community-maintained; production hardening and support remain the
@@ -732,6 +738,8 @@ Saving configuration and proving connectivity are separate states:
 For Docker Compose, the Data Protection key ring is persisted in the `data_protection_keys` named volume. If deploying the API another way, set `DataProtection__KeysPath` to durable storage shared across API restarts. Back up that key ring with the database; without it, stored API credentials cannot be decrypted.
 
 The API tests configured Foundry connectivity five seconds after startup and every 15 minutes afterward. Override the defaults with `AiFoundry__ConnectivityCheckStartupDelaySeconds` and `AiFoundry__ConnectivityCheckIntervalMinutes`. The System and AI Settings pages poll the resulting status automatically. Manual **Test Connection** remains available for immediate verification.
+
+The adapter retries explicit model-parameter rejections using `max_completion_tokens` instead of `max_tokens`, or the model's default temperature instead of a custom value. Deployment names can be arbitrary; no model-name naming convention is required. Connection-test responses include actionable HTTP failure details; full diagnostic details remain in the API logs.
 
 ### Verifying AI is active
 
