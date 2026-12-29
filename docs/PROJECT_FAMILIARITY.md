@@ -179,7 +179,13 @@ The following follow-ups were implemented after the initial review.
 | [Latest assessment selection](../src/backend/AssessmentToolkit.Api/Services/AssessmentResultSelection.cs) | Breaks timestamp ties by result ID, including for unlinked results. The tie regression can run against a disposable PostgreSQL database by setting `ASSESSMENT_TEST_POSTGRES` to its connection string. |
 | [System status](../src/backend/AssessmentToolkit.Api/Controllers/SystemController.cs) | Reports worker liveness from its PostgreSQL heartbeat: `Healthy`, `Offline` when stale, or `Unknown` if missing or unreadable. |
 
-Follow-up validation passed with 89 .NET tests, 9 tests on pinned Vitest 5.0.5, frontend lint and build, and a Worker build. A disposable PostgreSQL instance verified the report tie-break and that subsequent worker polls skip results with a persisted enrichment marker. An authenticated nginx/API smoke check accepted 50 MiB and rejected 50 MiB plus one byte with HTTP 413. The same smoke check confirmed the API reports worker liveness as `Unknown`.
+Follow-up validation passed with 89 .NET tests, 9 tests on pinned Vitest 5.0.5, frontend lint and build, and a Worker build. A disposable PostgreSQL instance verified the report tie-break and that subsequent worker polls skip results with a persisted enrichment marker. An authenticated nginx/API smoke check accepted 50 MiB and rejected 50 MiB plus one byte with HTTP 413. Before heartbeat monitoring was added, the same smoke check confirmed the API reported worker liveness as `Unknown`.
+
+## Release handoff: 2026-12-29
+
+- Azure dev runs `git-aaedda0` ([PR #52](https://github.com/prjelesi/DBMigrationAssist/pull/52)) for the API, worker, and web portal. The unchanged discovery agent remains on `git-85c22b0`.
+- Verified the new revisions were ready, the API's PostgreSQL health check returned HTTP 200, the worker wrote a heartbeat, and the portal served the new build and reached the protected API route. The signed-in Worker card was not checked directly. On resumption, confirm it shows `Healthy` and verify `Offline` and recovery in a disposable or staging environment without stopping the live worker.
+- The first-wave release gate is still open: verify connected Oracle with a least-privilege account, connected PostgreSQL through report generation, and both offline collection, upload, and report flows. Confirm offline reports are scoped to the intended database and marked `Unverified`.
 
 ## Known implementation cautions
 
