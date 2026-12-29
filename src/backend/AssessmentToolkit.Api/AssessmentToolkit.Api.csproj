@@ -22,7 +22,8 @@
     <!-- Security pins for transitive dependencies; retain net8.0-compatible assets. -->
     <PackageReference Include="Microsoft.Bcl.Memory" Version="10.0.13" />
     <PackageReference Include="Microsoft.Build.Tasks.Git" Version="10.0.402" PrivateAssets="all" IncludeAssets="build;buildtransitive" />
-    <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.13" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.16" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.4" />
     <PackageReference Include="NPOI" Version="2.8.1" />
     <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
