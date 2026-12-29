@@ -177,7 +177,7 @@ The following follow-ups were implemented after the initial review.
 | [Worker enrichment](../src/backend/AssessmentToolkit.Worker/ResultEnrichmentService.cs) | Uses the same `_aiEnrichment` marker as the API; malformed model responses are not stored as successful enrichments. |
 | [Evidence upload](../src/backend/AssessmentToolkit.Api/Controllers/EvidenceController.cs) | Enforces a 50 MiB file limit with a 51 MiB multipart allowance in the API and [nginx](../src/frontend/nginx.conf). |
 | [Latest assessment selection](../src/backend/AssessmentToolkit.Api/Services/AssessmentResultSelection.cs) | Breaks timestamp ties by result ID, including for unlinked results. The tie regression can run against a disposable PostgreSQL database by setting `ASSESSMENT_TEST_POSTGRES` to its connection string. |
-| [System status](../src/backend/AssessmentToolkit.Api/Controllers/SystemController.cs) | Reports worker liveness as `Unknown`; use logs or container status to confirm the worker is running. |
+| [System status](../src/backend/AssessmentToolkit.Api/Controllers/SystemController.cs) | Reports worker liveness from its PostgreSQL heartbeat: `Healthy`, `Offline` when stale, or `Unknown` if missing or unreadable. |
 
 Follow-up validation passed with 89 .NET tests, 9 tests on pinned Vitest 5.0.5, frontend lint and build, and a Worker build. A disposable PostgreSQL instance verified the report tie-break and that subsequent worker polls skip results with a persisted enrichment marker. An authenticated nginx/API smoke check accepted 50 MiB and rejected 50 MiB plus one byte with HTTP 413. The same smoke check confirmed the API reports worker liveness as `Unknown`.
 

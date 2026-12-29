@@ -137,7 +137,7 @@ Invoke-RestMethod http://localhost:5000/health
 Invoke-WebRequest http://localhost:3000
 ```
 
-After signing in, verify the System page reports API and database health and the expected AI readiness state. Worker status is `Unknown` because the API does not monitor worker liveness; check worker logs or container status directly. `Not configured` is valid when AI features are intentionally disabled; it means report generation is unavailable.
+After signing in, verify API and database health and the expected AI readiness state on the System page. Workers publish a heartbeat to PostgreSQL approximately every 30 seconds. The Worker card shows `Healthy` when any worker reported within two minutes, `Offline` when the last heartbeat is older, and `Unknown` before the first heartbeat or when it cannot be read. This checks worker liveness and database access, not successful job processing. Deploy the API first so it applies the heartbeat migration before the new worker starts. `Not configured` is valid when AI features are intentionally disabled; it means report generation is unavailable.
 
 The evidence upload endpoint accepts files up to 50 MiB, including questionnaire attachments. Both the bundled nginx configuration and the API allow a 51 MiB multipart request on this endpoint to leave room for form overhead. Set any additional ingress limit accordingly. The inventory import and offline assessment endpoints retain their separate request limits.
 
