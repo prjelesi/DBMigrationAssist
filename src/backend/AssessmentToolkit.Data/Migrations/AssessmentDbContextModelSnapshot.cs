@@ -1008,6 +1008,19 @@ namespace AssessmentToolkit.Data.Migrations
                     b.ToTable("uploaded_report", "assessment");
                 });
 
+            modelBuilder.Entity("AssessmentToolkit.Core.Entities.WorkerHeartbeat", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("worker_heartbeat", "core");
+                });
+
             modelBuilder.Entity("AssessmentToolkit.Core.Entities.Agent", b =>
                 {
                     b.HasOne("AssessmentToolkit.Core.Entities.ProjectEnvironment", "Environment")

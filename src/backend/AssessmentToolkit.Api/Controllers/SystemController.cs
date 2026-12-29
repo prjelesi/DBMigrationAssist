@@ -9,7 +9,11 @@ namespace AssessmentToolkit.Api.Controllers;
 
 [ApiController]
 [Route("api/system")]
-public class SystemController(AssessmentDbContext db, IAiAdapterService ai, IServiceProvider services) : ControllerBase
+public class SystemController(
+    AssessmentDbContext db,
+    IAiAdapterService ai,
+    IServiceProvider services,
+    ILogger<SystemController> logger) : ControllerBase
 {
     // ── Status ────────────────────────────────────────────────────────────
 
@@ -29,6 +33,8 @@ public class SystemController(AssessmentDbContext db, IAiAdapterService ai, ISer
         }
         catch (Exception ex) { dbError = ex.Message; }
 
+        var worker = await GetWorkerStatusAsync(dbOk, ct);
+
         // AI status
         var aiStatus = !ai.IsAvailable
             ? "Not Configured"
@@ -44,13 +50,42 @@ public class SystemController(AssessmentDbContext db, IAiAdapterService ai, ISer
             {
                 new { name = "API",        status = "Healthy",                 detail = "REST API is responding." },
                 new { name = "Database",   status = dbOk ? "Healthy" : "Error", detail = dbOk ? $"{projectCount} projects, {agentCount} agents" : dbError ?? "Database status unavailable." },
-                new { name = "Worker",     status = "Unknown",                  detail = "Worker liveness is not monitored by the API. Check worker logs or container status." },
+                new { name = "Worker",     status = worker.Status,              detail = worker.Detail },
                 new { name = "AI Foundry", status = aiStatus,
                                            detail = ai.IsAvailable ? $"{ai.ConfiguredVia}: {ai.Endpoint}" : "Configure endpoint and API key in AI Settings." },
             },
             counts = new { projectCount, agentCount, evidenceCount },
             timestamp = DateTimeOffset.UtcNow
         });
+    }
+
+    private async Task<(string Status, string Detail)> GetWorkerStatusAsync(bool databaseAvailable, CancellationToken ct)
+    {
+        const string unavailable = "Could not read the worker heartbeat. Check database connectivity and worker logs.";
+        if (!databaseAvailable)
+            return ("Unknown", unavailable);
+
+        DateTimeOffset? lastSeen;
+        try
+        {
+            lastSeen = await db.WorkerHeartbeats
+                .Where(h => h.Id == WorkerHeartbeat.SharedId)
+                .Select(h => (DateTimeOffset?)h.LastSeenAt)
+                .SingleOrDefaultAsync(ct);
+        }
+        catch (System.Data.Common.DbException ex)
+        {
+            logger.LogWarning(ex, "Could not read the worker heartbeat.");
+            return ("Unknown", unavailable);
+        }
+
+        if (lastSeen is null)
+            return ("Unknown", "No worker heartbeat has been recorded yet.");
+
+        var detail = $"Last heartbeat: {lastSeen.Value.UtcDateTime:u}.";
+        return DateTimeOffset.UtcNow - lastSeen.Value <= WorkerHeartbeat.Freshness
+            ? ("Healthy", detail)
+            : ("Offline", $"{detail} No heartbeat in the last {WorkerHeartbeat.Freshness.TotalMinutes:g} minutes.");
     }
 
     // ── Config ────────────────────────────────────────────────────────────
