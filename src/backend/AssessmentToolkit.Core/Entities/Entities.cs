@@ -110,9 +110,13 @@ public class Agent
     public string Name { get; set; } = string.Empty;
     public AgentStatus Status { get; set; } = AgentStatus.Registered;
     public PskMode PskMode { get; set; } = PskMode.SystemGenerated;
-    /// <summary>Salted hash of the PSK — raw value is never stored.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public string PskHash { get; set; } = string.Empty;
+    [System.Text.Json.Serialization.JsonIgnore]
     public string PskSalt { get; set; } = string.Empty;
+    /// <summary>Raw PSK encrypted with ASP.NET Data Protection.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? PskProtected { get; set; }
     public List<string> AllowedPlugins { get; set; } = [];
     public DateTimeOffset? LastHeartbeatAt { get; set; }
     public DateTimeOffset? PskIssuedAt { get; set; }
@@ -155,6 +159,8 @@ public class AssessmentJob
 
 public class AssessmentResult
 {
+    public const string AiEnrichmentPropertyName = "_aiEnrichment";
+
     public Guid ResultId { get; set; } = Guid.NewGuid();
     public Guid JobId { get; set; }
     public Guid? DatabaseId { get; set; }

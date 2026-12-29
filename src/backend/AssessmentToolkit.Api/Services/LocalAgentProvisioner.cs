@@ -4,6 +4,7 @@ using AssessmentToolkit.Data;
 using AssessmentToolkit.Shared.Auth;
 using AssessmentToolkit.Shared.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -25,6 +26,7 @@ public static class LocalAgentProvisioner
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AssessmentDbContext>();
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("LocalAgentProvisioner");
+        var dataProtectionProvider = scope.ServiceProvider.GetRequiredService<IDataProtectionProvider>();
 
         var customer = await db.Customers.FirstOrDefaultAsync(c => c.Name == CustomerName);
         if (customer is null)
@@ -66,6 +68,9 @@ public static class LocalAgentProvisioner
         agent.AllowedPlugins = ["postgresql", "oracle", "sqlserver", "mysql", "mongodb", "cassandra", "sybase"];
         agent.PskSalt = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
         agent.PskHash = ComputeSaltedHash(psk, agent.PskSalt);
+        agent.PskProtected = dataProtectionProvider
+            .CreateProtector("AssessmentToolkit.AgentPsk.v1")
+            .Protect(psk);
         agent.PskIssuedAt = persisted?.IssuedAt ?? DateTimeOffset.UtcNow;
         agent.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();

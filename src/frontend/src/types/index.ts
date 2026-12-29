@@ -103,6 +103,13 @@ export interface RegisterAgentResponse {
   warning: string;
 }
 
+export interface RotateAgentPskResponse {
+  agentId: string;
+  psk: string;
+  pskIssuedAt: string;
+  warning: string;
+}
+
 export interface AgentJobSummary {
   jobId: string;
   databaseId?: string;

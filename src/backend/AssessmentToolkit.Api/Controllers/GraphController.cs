@@ -1,3 +1,5 @@
+using AssessmentToolkit.Api.Middleware;
+using AssessmentToolkit.Api.Services;
 using AssessmentToolkit.Core.Entities;
 using AssessmentToolkit.Data;
 using Microsoft.AspNetCore.Mvc;
@@ -7,15 +9,20 @@ namespace AssessmentToolkit.Api.Controllers;
 
 [ApiController]
 [Route("api/graph")]
-public class GraphController(AssessmentDbContext db) : ControllerBase
+[ControllerProjectScope]
+public class GraphController(AssessmentDbContext db, ProjectAccessService projectAccess) : ControllerBase
 {
     // ── GET edges for a project ───────────────────────────────────────────
 
     [HttpGet("edges")]
     public async Task<IActionResult> GetEdges([FromQuery] Guid projectId)
     {
+        if (!await projectAccess.AuthorizeAsync(HttpContext, projectId, null, write: false))
+            return Forbid();
+
         var edges = await db.GraphEdges
-            .Where(e => e.ProjectId == projectId)
+            .Where(e => e.ProjectId == projectId &&
+                e.SourceDatabase.ProjectId == projectId && e.TargetDatabase.ProjectId == projectId)
             .OrderBy(e => e.CreatedAt)
             .Select(e => new
             {
@@ -47,21 +54,32 @@ public class GraphController(AssessmentDbContext db) : ControllerBase
     public async Task<IActionResult> BatchSave([FromBody] BatchSaveRequest req)
     {
         if (req.ProjectId == Guid.Empty) return BadRequest("projectId is required.");
+        if (!await projectAccess.AuthorizeAsync(HttpContext, req.ProjectId, null, write: true))
+            return Forbid();
 
         await using var tx = await db.Database.BeginTransactionAsync();
 
-        // Remove edges that are no longer in the canvas
         var incoming = req.Edges.Select(e => e.EdgeId).ToHashSet();
-        var toDelete = await db.GraphEdges
-            .Where(e => e.ProjectId == req.ProjectId && !incoming.Contains(e.EdgeId))
-            .ToListAsync();
+        if (incoming.Count != req.Edges.Count)
+            return BadRequest("Each edge must have a unique ID.");
+        var endpoints = req.Edges.SelectMany(e => new[] { e.SourceDatabaseId, e.TargetDatabaseId }).Distinct().ToArray();
+        if (await db.Databases.CountAsync(d => d.ProjectId == req.ProjectId && endpoints.Contains(d.DatabaseId)) != endpoints.Length)
+            return BadRequest("All edge endpoints must belong to this project.");
+        if (await db.GraphEdges.AnyAsync(e => e.ProjectId != req.ProjectId && incoming.Contains(e.EdgeId)))
+            return BadRequest("An edge ID is not available for this project.");
+
+        var projectEdges = await db.GraphEdges.Where(e => e.ProjectId == req.ProjectId).ToDictionaryAsync(e => e.EdgeId);
+        if (req.Edges.Any(dto => projectEdges.TryGetValue(dto.EdgeId, out var edge) &&
+            (edge.SourceDatabaseId != dto.SourceDatabaseId || edge.TargetDatabaseId != dto.TargetDatabaseId)))
+            return BadRequest("Existing edge endpoints cannot be changed.");
+
+        var toDelete = projectEdges.Values.Where(e => !incoming.Contains(e.EdgeId)).ToList();
         db.GraphEdges.RemoveRange(toDelete);
 
         // Upsert
         foreach (var dto in req.Edges)
         {
-            var existing = await db.GraphEdges.FindAsync(dto.EdgeId);
-            if (existing is null)
+            if (!projectEdges.TryGetValue(dto.EdgeId, out var existing))
             {
                 db.GraphEdges.Add(new GraphEdge
                 {
@@ -100,6 +118,8 @@ public class GraphController(AssessmentDbContext db) : ControllerBase
     {
         var edge = await db.GraphEdges.FindAsync(edgeId);
         if (edge is null) return NotFound();
+        if (!await projectAccess.AuthorizeAsync(HttpContext, edge.ProjectId, null, write: true))
+            return Forbid();
         db.GraphEdges.Remove(edge);
         await db.SaveChangesAsync();
         return NoContent();

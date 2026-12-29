@@ -6,6 +6,7 @@ using AssessmentToolkit.Shared.Auth;
 using AssessmentToolkit.Shared.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
 using System.Security.Cryptography;
 using System.Security.Claims;
 using System.Text;
@@ -15,8 +16,14 @@ namespace AssessmentToolkit.Api.Controllers;
 
 [ApiController]
 [Route("api/agents")]
-public class AgentsController(AssessmentDbContext db, IConfiguration config) : ControllerBase
+public class AgentsController(
+    AssessmentDbContext db,
+    IConfiguration config,
+    IDataProtectionProvider dataProtectionProvider,
+    ProjectAccessService projectAccess) : ControllerBase
 {
+    private const string PskPurpose = "AssessmentToolkit.AgentPsk.v1";
+
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] Guid? projectId)
     {
@@ -41,6 +48,8 @@ public class AgentsController(AssessmentDbContext db, IConfiguration config) : C
     {
         var project = await db.Projects.FindAsync(req.ProjectId);
         if (project is null) return BadRequest("Project not found.");
+        if (req.CreatedBy == LocalAgentProvisioner.CreatedBy)
+            return BadRequest("The platform agent is provisioned by the API.");
 
         string rawPsk;
 
@@ -70,6 +79,7 @@ public class AgentsController(AssessmentDbContext db, IConfiguration config) : C
             PskMode = req.PskMode,
             PskHash = pskHash,
             PskSalt = salt,
+            PskProtected = ProtectPsk(rawPsk),
             AllowedPlugins = req.AllowedPlugins,
             PskIssuedAt = DateTimeOffset.UtcNow,
             CreatedBy = req.CreatedBy
@@ -78,8 +88,7 @@ public class AgentsController(AssessmentDbContext db, IConfiguration config) : C
         db.Agents.Add(agent);
         await db.SaveChangesAsync();
 
-        // Store the raw PSK in configuration for the PoC (in production: use Key Vault or secrets store)
-        // The raw PSK is returned here once and never stored in recoverable form after this response.
+        // Return the raw PSK once for bootstrap download. The database stores only its protected copy.
         var bootstrapPackage = new AgentBootstrapPackage
         {
             AgentId = agent.AgentId,
@@ -87,10 +96,6 @@ public class AgentsController(AssessmentDbContext db, IConfiguration config) : C
             Psk = rawPsk,
             AllowedPlugins = req.AllowedPlugins
         };
-
-        // In the PoC: write PSK to in-memory config so the middleware can verify it.
-        // In production: write to Azure Key Vault or a secrets store.
-        config[$"AgentPsk:{agent.AgentId}"] = rawPsk;
 
         return CreatedAtAction(nameof(GetBootstrap), new { id = agent.AgentId }, new
         {
@@ -118,6 +123,35 @@ public class AgentsController(AssessmentDbContext db, IConfiguration config) : C
         agent.Status = AgentStatus.Active;
         await db.SaveChangesAsync();
         return Ok();
+    }
+
+    [HttpPost("{id:guid}/rotate")]
+    public async Task<IActionResult> RotatePsk(Guid id)
+    {
+        var agent = await db.Agents.FindAsync(id);
+        if (agent is null) return NotFound("Agent not found.");
+        if (!await projectAccess.IsOwnerAsync(User, agent.ProjectId, HttpContext.RequestAborted))
+            return Forbid();
+        if (agent.Status == AgentStatus.Revoked || agent.CreatedBy == LocalAgentProvisioner.CreatedBy)
+            return Conflict("Only non-revoked customer-hosted agents can be rotated here.");
+
+        var rawPsk = PskAuthenticator.GeneratePsk();
+        agent.PskMode = PskMode.SystemGenerated;
+        agent.PskSalt = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
+        agent.PskHash = ComputeSaltedHash(rawPsk, agent.PskSalt);
+        agent.PskProtected = ProtectPsk(rawPsk);
+        agent.PskIssuedAt = DateTimeOffset.UtcNow;
+        agent.UpdatedAt = DateTimeOffset.UtcNow;
+        agent.Status = AgentStatus.Registered;
+        await db.SaveChangesAsync();
+
+        return Ok(new
+        {
+            agent.AgentId,
+            Psk = rawPsk,
+            agent.PskIssuedAt,
+            Warning = "Store the replacement PSK securely. The previous PSK is no longer valid."
+        });
     }
 
     /// <summary>Portal endpoint: returns job history for an agent including result summary.</summary>
@@ -358,6 +392,13 @@ public class AgentsController(AssessmentDbContext db, IConfiguration config) : C
     {
         var input = Encoding.UTF8.GetBytes(salt + psk);
         return Convert.ToBase64String(SHA256.HashData(input));
+    }
+
+    private string ProtectPsk(string psk)
+    {
+        return dataProtectionProvider
+            .CreateProtector(PskPurpose)
+            .Protect(psk);
     }
 
     private static bool TryGetEngine(string pluginId, out EngineType engine)

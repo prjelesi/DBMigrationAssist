@@ -110,7 +110,9 @@ Start the optional development agent only when its identity and secret are confi
 docker compose --profile agent up -d agent-dev
 ```
 
-The API must also have the matching raw PSK at `AgentPsk:<agent-id>`. Portal registration writes this value only to the running API process. After an API restart, manually registered agents cannot authenticate unless the raw PSK is supplied through configuration or the agent is re-registered; the persisted salted hash is not sufficient for the current verifier.
+The API encrypts manually registered PSKs with ASP.NET Data Protection and persists the protected value in PostgreSQL. Keep `DataProtection:KeysPath` on persistent storage and preserve the same Data Protection key ring across API restarts and replicas. The upgrade cannot recover pre-existing PSKs from their stored hashes. For those agents, use **Rotate PSK** to install a new credential, or retain their explicit `AgentPsk:<agent-id>` configuration until rotation. Rotation invalidates the old key immediately; update the customer-hosted agent's bootstrap file or environment and restart it before dispatching jobs.
+
+To verify the schema upgrade, API restarts and key rotation locally, set `ASSESSMENT_AGENT_TEST_POSTGRES` to the connection string for a new, empty, disposable PostgreSQL database. Run `dotnet test .\src\AssessmentToolkit.sln --configuration Release --filter FullyQualifiedName~AgentCredentialLifecycleTests`. The test leaves its schema and test records in the disposable database; discard the database after the run. Never point the test at a portal database.
 
 ## Durable local data
 
@@ -135,7 +137,9 @@ Invoke-RestMethod http://localhost:5000/health
 Invoke-WebRequest http://localhost:3000
 ```
 
-After signing in, verify the System page reports API and database health and the expected AI readiness state. The displayed worker value is currently a static `Running` response, not a worker heartbeat or liveness probe. `Not configured` is valid when AI features are intentionally disabled; it means report generation is unavailable.
+After signing in, verify the System page reports API and database health and the expected AI readiness state. Worker status is `Unknown` because the API does not monitor worker liveness; check worker logs or container status directly. `Not configured` is valid when AI features are intentionally disabled; it means report generation is unavailable.
+
+The evidence upload endpoint accepts files up to 50 MiB, including questionnaire attachments. Both the bundled nginx configuration and the API allow a 51 MiB multipart request on this endpoint to leave room for form overhead. Set any additional ingress limit accordingly. The inventory import and offline assessment endpoints retain their separate request limits.
 
 Run the focused automated tests:
 

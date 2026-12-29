@@ -9,6 +9,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace AssessmentToolkit.Api.Controllers;
 
@@ -265,7 +266,7 @@ public class AiController(
         var systemPrompt = """
             You are a database migration expert. Given raw assessment findings, provide:
             1. A recommended migration path (source → target)
-            2. Key risks (max 3, with severity High/Medium/Low)
+            2. Key risks (max 3, each with title, severity High/Medium/Low, and optional description)
             3. Estimated migration complexity: Low / Medium / High / Very High
             4. Top 3 remediation steps
             Return ONLY valid JSON with fields: migrationPath, risks, complexity, remediationSteps.
@@ -281,8 +282,31 @@ public class AiController(
         var enriched = await ai.CompleteAsync(systemPrompt, userPrompt, ct);
         if (enriched is null) return StatusCode(502, new { error = "AI enrichment failed." });
 
-        // Merge AI enrichment into the existing finding JSON
-        result.FindingJson = MergeJson(result.FindingJson, enriched);
+        try
+        {
+            using var output = JsonDocument.Parse(enriched);
+            if (!IsValidEnrichment(output.RootElement))
+            {
+                logger.LogWarning("AI enrichment failed validation for result {ResultId}.", resultId);
+                return StatusCode(502, new { error = "AI enrichment returned an invalid response." });
+            }
+
+            var findings = JsonNode.Parse(result.FindingJson) as JsonObject;
+            if (findings is null)
+            {
+                logger.LogError("Assessment findings for result {ResultId} are not a JSON object.", resultId);
+                return Problem("Assessment findings are not a JSON object.");
+            }
+
+            findings[AssessmentResult.AiEnrichmentPropertyName] = JsonNode.Parse(enriched);
+            result.FindingJson = findings.ToJsonString();
+        }
+        catch (JsonException)
+        {
+            logger.LogWarning("AI enrichment could not be merged into the findings for result {ResultId}.", resultId);
+            return StatusCode(502, new { error = "AI enrichment returned an invalid JSON response." });
+        }
+
         result.Confidence  = Core.Enums.ConfidenceLevel.High;
         await db.SaveChangesAsync(ct);
 
@@ -762,20 +786,25 @@ public class AiController(
     private static string? Truncate(string? value, int maxLength) =>
         value is null || value.Length <= maxLength ? value : value[..maxLength];
 
-    private static string MergeJson(string baseJson, string enrichmentJson)
-    {
-        try
-        {
-            using var baseDoc       = System.Text.Json.JsonDocument.Parse(baseJson);
-            using var enrichmentDoc = System.Text.Json.JsonDocument.Parse(enrichmentJson);
-            var merged = new System.Text.Json.Nodes.JsonObject();
-            foreach (var prop in baseDoc.RootElement.EnumerateObject())
-                merged[prop.Name] = System.Text.Json.Nodes.JsonNode.Parse(prop.Value.GetRawText());
-            merged["_aiEnrichment"] = System.Text.Json.Nodes.JsonNode.Parse(enrichmentJson);
-            return merged.ToJsonString();
-        }
-        catch { return baseJson; }
-    }
+    private static bool IsValidEnrichment(JsonElement output) =>
+        output.ValueKind == JsonValueKind.Object &&
+        HasText(output, "migrationPath") &&
+        HasText(output, "complexity") &&
+        output.TryGetProperty("risks", out var risks) &&
+        risks.ValueKind == JsonValueKind.Array &&
+        risks.EnumerateArray().All(risk =>
+            risk.ValueKind == JsonValueKind.Object &&
+            HasText(risk, "title") &&
+            HasText(risk, "severity") &&
+            (!risk.TryGetProperty("description", out var description) ||
+                description.ValueKind is JsonValueKind.String or JsonValueKind.Null)) &&
+        output.TryGetProperty("remediationSteps", out var steps) &&
+        steps.ValueKind == JsonValueKind.Array &&
+        steps.EnumerateArray().All(step => step.ValueKind == JsonValueKind.String);
+
+    private static bool HasText(JsonElement item, string propertyName) =>
+        item.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String &&
+        !string.IsNullOrWhiteSpace(value.GetString());
 
     private async Task UpsertConfig(
         string key,

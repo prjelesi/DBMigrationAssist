@@ -27,7 +27,7 @@ const MODE_BADGE: Record<string, string> = {
 
 const SYSTEM_STATUS_BADGE: Record<string, string> = {
   Healthy: "badge-green", Connected: "badge-green", Running: "badge-green",
-  "Not Configured": "badge-yellow", Error: "badge-red",
+  Unknown: "badge-gray", "Not Configured": "badge-yellow", Error: "badge-red",
 };
 
 const HEALTHY_SYSTEM_STATUSES = new Set(["Healthy", "Connected", "Running"]);
@@ -63,6 +63,9 @@ export default function Dashboard() {
   const systemHealthy = systemStatus.data?.components.every(component =>
     HEALTHY_SYSTEM_STATUSES.has(component.status)
   ) ?? false;
+  const systemUnverified = !systemHealthy && systemStatus.data?.components.every(component =>
+    component.status === "Unknown" || HEALTHY_SYSTEM_STATUSES.has(component.status)
+  );
 
   return (
     <div>
@@ -121,7 +124,7 @@ export default function Dashboard() {
           <>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, color: "var(--text-secondary)", fontSize: 12.5 }}>
               <span className={`badge ${systemHealthy ? "badge-green" : "badge-yellow"}`}>
-                {systemHealthy ? "All systems operational" : "Attention required"}
+                {systemHealthy ? "All systems operational" : systemUnverified ? "Health not fully verified" : "Attention required"}
               </span>
               <span>Updated {new Date(systemStatus.data.timestamp).toLocaleTimeString()}</span>
             </div>

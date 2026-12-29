@@ -63,6 +63,9 @@ namespace AssessmentToolkit.Data.Migrations
                     b.Property<int>("PskMode")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PskProtected")
+                        .HasColumnType("text");
+
                     b.Property<string>("PskSalt")
                         .IsRequired()
                         .HasColumnType("text");
