@@ -4,7 +4,7 @@ import { ArrowDownload20Regular, Attach20Regular, Delete20Regular } from '@fluen
 import {
   deleteEvidence, downloadEvidence, getQuestionnaireAttachments,
   getDatabases, getProjects, getTemplates, getResponses, startResponse,
-  getResponse, saveAnswers, submitResponse, seedTemplates, uploadQuestionnaireAttachment,
+  getResponse, saveAnswers, submitResponse, seedTemplates, isEvidenceUploadTooLarge, uploadQuestionnaireAttachment,
 } from '../lib/api';
 import type { Answer, Question, QuestionnaireAttachment, QuestionnaireResponse, ResponseStatus } from '../types';
 
@@ -322,11 +322,13 @@ export default function Questionnaire() {
                 }} />
             </label>
           )}
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Supporting documents, max 50 MB each</span>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Supporting documents, max 50 MiB each</span>
         </div>
 
         {uploadAttachmentMutation.isError && uploadAttachmentMutation.variables?.questionId === question.questionId && (
-          <div className="error-msg" style={{ marginTop: 8 }}>Document upload failed. Check the file and try again.</div>
+          <div className="error-msg" role="alert" style={{ marginTop: 8 }}>{isEvidenceUploadTooLarge(uploadAttachmentMutation.error)
+            ? 'The evidence file must not exceed 50 MiB.'
+            : 'Document upload failed. Check the file and try again.'}</div>
         )}
 
         {questionAttachments.length > 0 && (

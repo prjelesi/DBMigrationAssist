@@ -9,20 +9,10 @@ public static class AssessmentResultSelection
         this IQueryable<AssessmentResult> source)
     {
         var successful = source.Where(result => result.Job.Status == JobStatus.Completed);
-        var latest = successful
-            .GroupBy(result => new { result.DatabaseId, result.PluginId })
-            .Select(group => new
-            {
-                group.Key.DatabaseId,
-                group.Key.PluginId,
-                AssessedAt = group.Max(result => result.AssessedAt)
-            });
-
-        return
-            from result in successful
-            join latestResult in latest
-                on new { result.DatabaseId, result.PluginId, result.AssessedAt }
-                equals new { latestResult.DatabaseId, latestResult.PluginId, latestResult.AssessedAt }
-            select result;
+        return successful.Where(result => !successful.Any(other =>
+            other.DatabaseId == result.DatabaseId &&
+            other.PluginId == result.PluginId &&
+            (other.AssessedAt > result.AssessedAt ||
+                (other.AssessedAt == result.AssessedAt && other.ResultId.CompareTo(result.ResultId) > 0))));
     }
 }

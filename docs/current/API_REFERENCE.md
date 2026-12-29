@@ -63,7 +63,7 @@ The environment detail endpoint also includes scalar database details without ba
 | `PATCH` | `/api/databases/{id}` | Update a database inventory record. |
 | `DELETE` | `/api/databases/{id}` | Delete a database record, detach its jobs/results and remove it from portfolios. |
 | `GET` | `/api/databases/import-template` | Download the Excel inventory template. |
-| `POST` | `/api/databases/import` | Validate and atomically import an Excel inventory workbook. |
+| `POST` | `/api/databases/import` | Validate and atomically import an Excel inventory workbook. Requires project-wide Contributor or Owner access to the form's project, or Administrator. |
 | `GET` | `/api/databases/{id}/assessment-script` | Generate a database-specific PowerShell collector. |
 | `POST` | `/api/databases/{id}/assessment-results` | Validate and persist offline collector JSON. |
 
@@ -76,6 +76,7 @@ The offline upload path creates a completed assessment job with no agent and rec
 | `GET` | `/api/agents` | List accessible agents. |
 | `POST` | `/api/agents` | Register an agent and return bootstrap information. |
 | `GET` | `/api/agents/{id}/bootstrap` | Retrieve available bootstrap information. |
+| `POST` | `/api/agents/{id}/rotate` | Replace the PSK for a non-revoked customer-hosted agent. Requires a project-wide owner or administrator; returns the replacement once. |
 | `POST` | `/api/agents/{id}/heartbeat` | Portal-side heartbeat operation. |
 | `GET` | `/api/agents/{id}/jobs` | List an agent's job history. |
 | `POST` | `/api/agents/{id}/jobs` | Dispatch an assessment job. |
@@ -99,14 +100,14 @@ These routes are anonymous to the portal cookie scheme but are protected by `Age
 | `GET` | `/api/questionnaires/templates` | List questionnaire templates. |
 | `GET` | `/api/questionnaires/templates/{id}` | Get an ordered template with sections and questions. |
 | `POST` | `/api/questionnaires/templates/seed` | Synchronize bundled JSON templates. |
-| `GET` | `/api/questionnaires/responses?projectId={projectId}` | List project-wide and database-scoped responses for a project, including database identity and name when scoped. |
+| `GET` | `/api/questionnaires/responses?projectId={projectId}` | List accessible responses for a project, including database identity and name when scoped. |
 | `POST` | `/api/questionnaires/responses` | Start or resume a response. `databaseId` is optional and must belong to `projectId`. |
 | `GET` | `/api/questionnaires/responses/{id}` | Get a response and answers. |
 | `GET` | `/api/questionnaires/responses/{id}/attachments` | List response/question attachments. |
 | `PUT` | `/api/questionnaires/responses/{id}/answers` | Insert new answers or update existing answers by question ID; submitted responses cannot be edited. |
 | `POST` | `/api/questionnaires/responses/{id}/submit` | Validate required answers and submit. |
 
-Each project can have one project-wide response per template and one response per template for each database. Project reports use project-wide responses; database reports use project-wide responses plus responses scoped to that database.
+Each project can have one project-wide response per template and one response per template for each database. Project-wide access is required for responses without an environment, including responses for databases that have no assigned environment. Environment memberships apply only to responses in the assigned environment. Reads require Viewer or higher; starting, saving, and submitting require Contributor or higher. Administrators can access all scopes. Project reports use project-wide responses; database reports use project-wide responses plus responses scoped to that database.
 
 ## Evidence
 
@@ -115,9 +116,11 @@ Each project can have one project-wide response per template and one response pe
 | `GET` | `/api/evidence` | List accessible uploaded evidence. |
 | `GET` | `/api/evidence/{id}` | Get evidence metadata. |
 | `GET` | `/api/evidence/{id}/download` | Download stored evidence content. |
-| `POST` | `/api/evidence/upload` | Upload project, database-tagged, response or question evidence. `databaseId` is optional and must belong to `projectId`. |
+| `POST` | `/api/evidence/upload` | Upload project or database evidence, or attach evidence to a questionnaire question. A database must belong to `projectId`; attachments inherit their response's database and reject a conflicting database tag. |
 | `POST` | `/api/evidence/{id}/reparse` | Retry evidence parsing. |
 | `DELETE` | `/api/evidence/{id}` | Delete evidence metadata and stored file. |
+
+Reads require Viewer or higher, and uploads, deletes and reparses require Contributor or higher, in the evidence's project or database environment. Evidence without an environment requires project-wide access. Administrators can access all scopes. The list only returns evidence the user can read.
 
 ## Graph and portfolios
 
@@ -126,7 +129,7 @@ Each project can have one project-wide response per template and one response pe
 | Graph edges | `GET /api/graph/edges`, `POST /api/graph/edges/batch`, `DELETE /api/graph/edges/{edgeId}` |
 | Portfolios | `GET /api/portfolios`, `GET /api/portfolios/{id}`, `POST /api/portfolios`, `PATCH /api/portfolios/{id}`, `DELETE /api/portfolios/{id}` |
 
-Graph edges connect database inventory records. Portfolios persist a JSON list of database IDs; they are not migration-wave entities.
+Graph edges connect databases in the same project. The graph is a whole-project view: reads require a project-wide Viewer or higher, and writes require a project-wide Contributor or Owner. Administrators can access all projects. Batch updates reject edge IDs and endpoints outside the selected project. Portfolios persist a JSON list of database IDs; they are not migration-wave entities.
 
 ## AI configuration and reports
 

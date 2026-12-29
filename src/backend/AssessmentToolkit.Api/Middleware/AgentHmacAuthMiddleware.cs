@@ -1,7 +1,9 @@
 using AssessmentToolkit.Data;
 using AssessmentToolkit.Shared.Auth;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
 using System.Text;
+using System.Security.Cryptography;
 
 namespace AssessmentToolkit.Api.Middleware;
 
@@ -11,6 +13,8 @@ namespace AssessmentToolkit.Api.Middleware;
 /// </summary>
 public class AgentHmacAuthMiddleware(RequestDelegate next)
 {
+    private const string PskPurpose = "AssessmentToolkit.AgentPsk.v1";
+
     public async Task InvokeAsync(HttpContext context, AssessmentDbContext db)
     {
         var agentIdHeader = context.Request.Headers["X-Agent-Id"].FirstOrDefault();
@@ -66,8 +70,6 @@ public class AgentHmacAuthMiddleware(RequestDelegate next)
 
         var bodyHash = PskAuthenticator.ComputeBodyHash(Encoding.UTF8.GetBytes(body));
 
-        // Derive the PSK from the stored hash for verification
-        // In production: re-derive or use a secure comparison path
         var psk = ResolvePsk(agent, context.RequestServices);
         if (psk is null)
         {
@@ -139,8 +141,23 @@ public class AgentHmacAuthMiddleware(RequestDelegate next)
 
     private static string? ResolvePsk(Core.Entities.Agent agent, IServiceProvider services)
     {
-        // The PSK resolver reads from a secure config or key store in production.
-        // For the PoC, the PSK is available via environment variable keyed by agent ID.
+        if (!string.IsNullOrWhiteSpace(agent.PskProtected))
+        {
+            try
+            {
+                return services.GetRequiredService<IDataProtectionProvider>()
+                    .CreateProtector(PskPurpose)
+                    .Unprotect(agent.PskProtected);
+            }
+            catch (CryptographicException exception)
+            {
+                services.GetRequiredService<ILogger<AgentHmacAuthMiddleware>>()
+                    .LogError(exception, "Could not unprotect the credential for agent {AgentId}.", agent.AgentId);
+                return null;
+            }
+        }
+
+        // Legacy fallback for deployments that supply AgentPsk:<agent-id> explicitly.
         var configKey = $"AgentPsk:{agent.AgentId}";
         var config = services.GetService<IConfiguration>();
         return config?[configKey];

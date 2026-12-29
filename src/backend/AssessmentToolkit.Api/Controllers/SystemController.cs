@@ -44,7 +44,7 @@ public class SystemController(AssessmentDbContext db, IAiAdapterService ai, ISer
             {
                 new { name = "API",        status = "Healthy",                 detail = "REST API is responding." },
                 new { name = "Database",   status = dbOk ? "Healthy" : "Error", detail = dbOk ? $"{projectCount} projects, {agentCount} agents" : dbError ?? "Database status unavailable." },
-                new { name = "Worker",     status = "Running",                  detail = "Background worker service is active." },
+                new { name = "Worker",     status = "Unknown",                  detail = "Worker liveness is not monitored by the API. Check worker logs or container status." },
                 new { name = "AI Foundry", status = aiStatus,
                                            detail = ai.IsAvailable ? $"{ai.ConfiguredVia}: {ai.Endpoint}" : "Configure endpoint and API key in AI Settings." },
             },

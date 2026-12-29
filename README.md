@@ -221,7 +221,7 @@ Each question supports `Text`, `Textarea`, `Select`, `MultiSelect`, `Boolean`, o
 ```
 
 - `allowCustomAnswer` adds an **Other / custom answer** field and is valid only for `Select` and `MultiSelect` questions.
-- `allowAttachments` lets the respondent upload supporting documents up to 50 MB. Files remain visible in the project Evidence Library and are linked to the response and question.
+- `allowAttachments` lets the respondent upload supporting documents up to 50 MiB. Files remain visible in the project Evidence Library and are linked to the response and question.
 - An attachment satisfies a required attachment-enabled question when no text answer is supplied.
 - Documents can be downloaded at any time, but answers and attachments become read-only after submission.
 

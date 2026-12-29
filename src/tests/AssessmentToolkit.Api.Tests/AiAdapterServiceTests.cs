@@ -1,12 +1,18 @@
 using System.Net;
 using System.Text.Json;
+using AssessmentToolkit.Api.Controllers;
 using AssessmentToolkit.Api.Services;
+using AssessmentToolkit.Core.Entities;
+using AssessmentToolkit.Core.Enums;
+using AssessmentToolkit.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -104,6 +110,37 @@ public class AiAdapterServiceTests
             WriteErrorAsync(context, 400, "invalid_request", "model", "Invalid request."));
 
         Assert.Null(await CreateService(server).CompleteAsync("System", "User"));
+    }
+
+    [Theory]
+    [InlineData("not json", false)]
+    [InlineData("""{"migrationPath":"A to B","complexity":"Low","risks":null,"remediationSteps":[]}""", false)]
+    [InlineData("""{"migrationPath":"A to B","complexity":"Low","risks":[],"remediationSteps":["Test"]}""", true)]
+    public async Task EnrichFinding_OnlyPersistsValidEnrichment(string content, bool valid)
+    {
+        await using var server = await StartServerAsync(context => context.Response.WriteAsJsonAsync(new
+        {
+            choices = new[] { new { index = 0, message = new { role = "assistant", content }, finish_reason = "stop" } }
+        }));
+        await using var db = new AssessmentDbContext(new DbContextOptionsBuilder<AssessmentDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        var result = new AssessmentResult { Job = new AssessmentJob(), FindingJson = """{"tableCount":3}""", Confidence = ConfidenceLevel.Low };
+        db.Results.Add(result);
+        await db.SaveChangesAsync();
+        var controller = new AiController(db, CreateService(server), null!, new EphemeralDataProtectionProvider(),
+            server.Services, new ProjectAccessService(db), NullLogger<AiController>.Instance);
+
+        var response = Assert.IsAssignableFrom<ObjectResult>(await controller.EnrichFinding(result.ResultId, default));
+        Assert.Equal(valid ? 200 : 502, response.StatusCode);
+
+        db.ChangeTracker.Clear();
+        var saved = await db.Results.SingleAsync();
+        using var findings = JsonDocument.Parse(saved.FindingJson);
+        Assert.Equal(3, findings.RootElement.GetProperty("tableCount").GetInt32());
+        Assert.Equal(valid, findings.RootElement.TryGetProperty("_aiEnrichment", out var enrichment));
+        Assert.Equal(valid ? ConfidenceLevel.High : ConfidenceLevel.Low, saved.Confidence);
+        if (valid)
+            Assert.Equal("A to B", enrichment.GetProperty("migrationPath").GetString());
     }
 
     [Fact]
