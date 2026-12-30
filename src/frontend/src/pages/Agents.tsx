@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { dispatchJob, getAgentJobs, getAllAgents, getDatabases, getJobResults, getProjects, linkJobToInventory, registerAgent } from "../lib/api";
-import type { Agent, AgentJobSummary, AssessmentResult, DatabaseInstance, Project, PskMode, RegisterAgentResponse } from "../types";
+import { dispatchJob, getAgentJobs, getAllAgents, getDatabases, getJobResults, getProjects, linkJobToInventory, registerAgent, rotateAgentPsk } from "../lib/api";
+import type { Agent, AgentJobSummary, AssessmentResult, DatabaseInstance, Project, PskMode, RegisterAgentResponse, RotateAgentPskResponse } from "../types";
 
 const STATUS_BADGE: Record<string, string> = {
   Active: "badge-green", Registered: "badge-blue",
@@ -21,7 +21,8 @@ const DEFAULT_PORTS: Record<string, number> = {
 };
 
 // ── Findings helpers ─────────────────────────────────────────────────
-const AI_KEYS = new Set(["migrationPath", "risks", "complexity", "remediationSteps"]);
+const AI_ENRICHMENT_KEY = "_aiEnrichment";
+const AI_KEYS = new Set([AI_ENRICHMENT_KEY, "migrationPath", "risks", "complexity", "remediationSteps"]);
 
 const CONF_BADGE: Record<string, string> = {
   High: "badge-green", Medium: "badge-blue", Low: "badge-yellow", Unverified: "badge-gray",
@@ -56,13 +57,20 @@ function FindingCard({ result }: { result: AssessmentResult }) {
   try { parsed = JSON.parse(result.findingJson); } catch { /* ignore */ }
 
   const rawEntries = parsed ? Object.entries(parsed).filter(([k]) => !AI_KEYS.has(k)) : [];
-  const hasAi = parsed ? Object.keys(parsed).some(k => AI_KEYS.has(k)) : false;
-
+  const nestedAi = parsed?.[AI_ENRICHMENT_KEY];
+  const ai = nestedAi && typeof nestedAi === "object" && !Array.isArray(nestedAi)
+    ? nestedAi as Record<string, unknown>
+    : parsed;
   type RiskItem = { title: string; severity: string; description?: string };
-  const aiMigrationPath = parsed?.migrationPath as string | undefined;
-  const aiComplexity    = parsed?.complexity    as string | undefined;
-  const aiRisks         = parsed?.risks         as RiskItem[] | undefined;
-  const aiSteps         = parsed?.remediationSteps as string[] | undefined;
+  const aiMigrationPath = typeof ai?.migrationPath === "string" ? ai.migrationPath : undefined;
+  const aiComplexity = typeof ai?.complexity === "string" ? ai.complexity : undefined;
+  const aiRisks = Array.isArray(ai?.risks) ? ai.risks.filter((risk): risk is RiskItem =>
+    risk && typeof risk.title === "string" && typeof risk.severity === "string" &&
+    (risk.description == null || typeof risk.description === "string")) : undefined;
+  const aiSteps = Array.isArray(ai?.remediationSteps)
+    ? ai.remediationSteps.filter((step): step is string => typeof step === "string")
+    : undefined;
+  const hasAi = Boolean(aiMigrationPath || aiComplexity || aiRisks?.length || aiSteps?.length);
 
   return (
     <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)" }}>
@@ -177,6 +185,7 @@ export default function Agents() {
   const [projectFilter, setProjectFilter] = useState("");
   const [showRegister, setShowRegister] = useState(false);
   const [bootstrapResult, setBootstrapResult] = useState<RegisterAgentResponse | null>(null);
+  const [rotationResult, setRotationResult] = useState<RotateAgentPskResponse | null>(null);
   const [dispatchTarget, setDispatchTarget] = useState<Agent | null>(null);
   const [jobHistoryAgent, setJobHistoryAgent] = useState<Agent | null>(null);
   const [jobHistoryProjectId, setJobHistoryProjectId] = useState("");
@@ -226,6 +235,14 @@ export default function Agents() {
       qc.invalidateQueries({ queryKey: ["agents"] });
       setBootstrapResult(data as RegisterAgentResponse);
       setShowRegister(false);
+    },
+  });
+
+  const rotateMutation = useMutation({
+    mutationFn: rotateAgentPsk,
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ["agents"] });
+      setRotationResult(data as RotateAgentPskResponse);
     },
   });
 
@@ -404,6 +421,16 @@ export default function Agents() {
                           }}
                         >
                           {jobHistoryAgent?.agentId === a.agentId && jobHistoryProjectId === project.projectId ? "Hide Jobs" : "Job History"}
+                        </button>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          disabled={rotateMutation.isPending}
+                          onClick={() => {
+                            if (window.confirm(`Rotate the PSK for ${a.name}? The existing PSK will stop working immediately.`))
+                              rotateMutation.mutate(a.agentId);
+                          }}
+                        >
+                          Rotate PSK
                         </button>
                       </div>
                     </td>
@@ -697,6 +724,32 @@ export default function Agents() {
                 Copy JSON
               </button>
               <button className="btn btn-primary" onClick={() => setBootstrapResult(null)}>I have saved it</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {rotationResult && (
+        <div className="modal-overlay" onClick={() => setRotationResult(null)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-title" style={{ color: "var(--amber-text)" }}>Rotate Agent PSK</div>
+            <div className="warn-msg" style={{ marginBottom: 12 }}>⚠️ {rotationResult.warning}</div>
+            <div style={{ fontSize: 13, marginBottom: 10, color: "var(--text-secondary)" }}>
+              Update the agent bootstrap or environment with this replacement PSK:
+            </div>
+            <pre style={{
+              background: "var(--sidebar-bg)", color: "#818cf8",
+              borderRadius: "var(--radius)", padding: 16, fontSize: 12,
+              overflow: "auto", border: "1px solid var(--sidebar-border)"
+            }}>
+              {rotationResult.psk}
+            </pre>
+            <div className="modal-actions">
+              <button className="btn btn-secondary"
+                onClick={() => navigator.clipboard.writeText(rotationResult.psk)}>
+                Copy PSK
+              </button>
+              <button className="btn btn-primary" onClick={() => setRotationResult(null)}>I have saved it</button>
             </div>
           </div>
         </div>

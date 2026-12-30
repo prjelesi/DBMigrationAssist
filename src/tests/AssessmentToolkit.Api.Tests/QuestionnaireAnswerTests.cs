@@ -1,8 +1,10 @@
+using System.Security.Claims;
 using AssessmentToolkit.Api.Controllers;
 using AssessmentToolkit.Api.Services;
 using AssessmentToolkit.Core.Entities;
 using AssessmentToolkit.Core.Enums;
 using AssessmentToolkit.Data;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -16,7 +18,7 @@ public sealed class QuestionnaireAnswerTests
     {
         await using var db = CreateDbContext();
         var (response, question) = await SeedAsync(db);
-        var controller = new QuestionnairesController(db, new UnusedTemplateLoader());
+        var controller = CreateController(db);
 
         var result = await controller.SaveAnswers(response.ResponseId,
             new SaveAnswersRequest([new AnswerInput(question.QuestionId, "Initial answer")]));
@@ -42,7 +44,7 @@ public sealed class QuestionnaireAnswerTests
         db.Answers.Add(answer);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
-        var controller = new QuestionnairesController(db, new UnusedTemplateLoader());
+        var controller = CreateController(db);
 
         var result = await controller.SaveAnswers(response.ResponseId,
             new SaveAnswersRequest([new AnswerInput(question.QuestionId, "Updated")]));
@@ -59,7 +61,7 @@ public sealed class QuestionnaireAnswerTests
     {
         await using var db = CreateDbContext();
         var (response, question) = await SeedAsync(db);
-        var controller = new QuestionnairesController(db, new UnusedTemplateLoader());
+        var controller = CreateController(db);
 
         var result = await controller.SaveAnswers(response.ResponseId,
             new SaveAnswersRequest([
@@ -81,7 +83,7 @@ public sealed class QuestionnaireAnswerTests
         persistedResponse.Status = ResponseStatus.Submitted;
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
-        var controller = new QuestionnairesController(db, new UnusedTemplateLoader());
+        var controller = CreateController(db);
 
         var result = await controller.SaveAnswers(response.ResponseId,
             new SaveAnswersRequest([new AnswerInput(question.QuestionId, "Rejected")]));
@@ -94,11 +96,24 @@ public sealed class QuestionnaireAnswerTests
     public async Task SaveAnswers_MissingResponse_ReturnsNotFound()
     {
         await using var db = CreateDbContext();
-        var controller = new QuestionnairesController(db, new UnusedTemplateLoader());
+        var controller = CreateController(db);
 
         Assert.IsType<NotFoundResult>(await controller.SaveAnswers(
             Guid.NewGuid(), new SaveAnswersRequest([])));
     }
+
+    private static QuestionnairesController CreateController(AssessmentDbContext db) =>
+        new(db, new UnusedTemplateLoader(), new ProjectAccessService(db))
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(
+                        [new Claim(ClaimTypes.Role, "Administrator")], "Test"))
+                }
+            }
+        };
 
     private static async Task<(QuestionnaireResponse Response, Question Question)> SeedAsync(AssessmentDbContext db)
     {

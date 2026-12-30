@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { deleteEvidence, getDatabases, getEvidence, getEvidenceDetail, getProjects, reparseEvidence, uploadEvidence } from '../lib/api';
+import { deleteEvidence, getDatabases, getEvidence, getEvidenceDetail, getProjects, isEvidenceUploadTooLarge, reparseEvidence, uploadEvidence } from '../lib/api';
 import type { EvidenceReport, ParseStatus, ReportSourceType } from '../types';
 
 const PARSE_BADGE: Record<ParseStatus, string> = {
@@ -148,7 +148,7 @@ export default function Evidence() {
           {uploadMutation.isPending ? 'Uploading and parsing…' : 'Drop files here or click to browse'}
         </div>
         <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-          Supports: DMA JSON, AWR HTML/TXT, Statspack TXT, Azure Migrate JSON, CSV, JSON — max 50 MB
+          Supports: DMA JSON, AWR HTML/TXT, Statspack TXT, Azure Migrate JSON, CSV, JSON — max 50 MiB
         </div>
         {!selectedProject && <div style={{ fontSize: 12, color: 'var(--amber-text)', marginTop: 8 }}>Select a project first</div>}
       </div>
@@ -157,7 +157,9 @@ export default function Evidence() {
         onChange={e => handleFiles(e.target.files)} />
 
       {uploadMutation.isError && (
-        <div className="error-msg">Upload failed. Check the file and try again.</div>
+        <div className="error-msg" role="alert">{isEvidenceUploadTooLarge(uploadMutation.error)
+          ? 'The evidence file must not exceed 50 MiB.'
+          : 'Upload failed. Check the file and try again.'}</div>
       )}
 
       {/* Evidence list + detail panel */}
