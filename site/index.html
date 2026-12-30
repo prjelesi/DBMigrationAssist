@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Know your database estate before you move it. Inventory databases, collect evidence, and build reviewable migration assessments in one self-hosted workspace.">
-  <meta name="theme-color" content="#b11f4b">
+  <meta name="theme-color" content="#0f6cbd">
   <title>DB Migration Assessment Toolkit</title>
   <script>
     (() => {
@@ -16,90 +16,101 @@
   <style>
     :root {
       color-scheme: light;
-      --cp-bg: #faf8f5;
-      --cp-bg-elevated: #f1eeea;
+      --cp-bg: #f8fafc;
+      --cp-bg-elevated: #eef4fa;
       --cp-surface: #ffffff;
-      --cp-surface-soft: #f6f4f1;
-      --cp-border: #ded9d3;
-      --cp-border-strong: #8b817c;
-      --cp-text: #272329;
-      --cp-text-muted: #625b63;
-      --cp-accent: #b11f4b;
-      --cp-accent-hover: #92193e;
-      --cp-accent-soft: #f8e9ee;
+      --cp-surface-soft: #f0f5fc;
+      --cp-border: #d3e0f0;
+      --cp-border-strong: #7389a7;
+      --cp-text: #142644;
+      --cp-text-muted: #465e7d;
+      --cp-accent: #0f6cbd;
+      --cp-accent-hover: #115ea3;
+      --cp-accent-soft: #ebf3fc;
       --cp-accent-fg: #ffffff;
       --cp-success: #287044;
       --cp-success-soft: #eaf4ed;
-      --cp-link: #99304f;
-      --cp-shadow: 0 24px 64px -24px rgba(48, 26, 36, 0.25);
-      --cp-overlay: rgba(250, 248, 245, 0.96);
-      --cp-glow: rgba(177, 31, 75, 0.09);
+      --cp-link: #0e5da4;
+      --cp-shadow: 0 8px 24px rgba(26, 62, 120, 0.10), 0 2px 6px rgba(26, 62, 120, 0.06);
+      --cp-overlay: rgba(255, 255, 255, 0.97);
+      --cp-glow: rgba(59, 130, 246, 0.17);
+      --cp-control-radius: 4px;
+      --cp-surface-radius: 8px;
+      --cp-terminal-bg: #0c1930;
+      --cp-terminal-bar: #142846;
+      --cp-terminal-border: #4b6383;
+      --cp-terminal-text: #edf5ff;
+      --cp-terminal-button: #203d67;
+      --cp-terminal-accent: #b8dbff;
     }
     html[data-theme="dark"] {
       color-scheme: dark;
-      --cp-bg: #16151a;
-      --cp-bg-elevated: #1e1c23;
-      --cp-surface: #25222b;
-      --cp-surface-soft: #2d2933;
-      --cp-border: #45404c;
-      --cp-border-strong: #8b8194;
-      --cp-text: #f4eff5;
-      --cp-text-muted: #beb5c5;
-      --cp-accent: #ffa0b7;
-      --cp-accent-hover: #ffb6c7;
-      --cp-accent-soft: #3c2532;
-      --cp-accent-fg: #23121a;
+      --cp-bg: #0c1628;
+      --cp-bg-elevated: #101f36;
+      --cp-surface: #152640;
+      --cp-surface-soft: #1b3050;
+      --cp-border: #344a67;
+      --cp-border-strong: #8299ba;
+      --cp-text: #ecf4ff;
+      --cp-text-muted: #b4c7e1;
+      --cp-accent: #82bfff;
+      --cp-accent-hover: #a7d2ff;
+      --cp-accent-soft: #203b64;
+      --cp-accent-fg: #0c1930;
       --cp-success: #92d6aa;
       --cp-success-soft: #23372d;
-      --cp-link: #ffa0b7;
-      --cp-shadow: 0 24px 64px -24px rgba(0, 0, 0, 0.7);
-      --cp-overlay: rgba(22, 21, 26, 0.96);
-      --cp-glow: rgba(255, 160, 183, 0.08);
+      --cp-link: #a7cdff;
+      --cp-shadow: 0 8px 24px rgba(0, 0, 0, 0.32), 0 2px 6px rgba(0, 0, 0, 0.2);
+      --cp-overlay: rgba(12, 22, 40, 0.96);
+      --cp-glow: rgba(96, 165, 250, 0.18);
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; scroll-padding-top: 88px; }
-    body { margin: 0; background: var(--cp-bg); color: var(--cp-text); font-family: "Segoe UI", Aptos, -apple-system, BlinkMacSystemFont, sans-serif; line-height: 1.65; }
+    body { margin: 0; background: var(--cp-bg); color: var(--cp-text); font-family: "Segoe UI", system-ui, sans-serif; line-height: 1.5; }
     a { color: var(--cp-link); text-underline-offset: 4px; }
     button, a, summary { -webkit-tap-highlight-color: transparent; }
     button { font: inherit; }
     :focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 5px; }
     img { max-width: 100%; }
     h1, h2, h3, p { margin-top: 0; }
-    h1, h2, h3 { line-height: 1.12; letter-spacing: -0.035em; }
-    h2 { font-size: clamp(1.9rem, 3.2vw, 2.75rem); font-weight: 700; }
-    h3 { font-size: 1.3rem; letter-spacing: -0.02em; }
+    h1, h2, h3 { font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; }
+    h2 { font-size: clamp(1.75rem, 3.2vw, 2.5rem); }
+    h3 { font-size: 1.25rem; }
     p { color: var(--cp-text-muted); }
     .shell { width: min(1180px, calc(100% - 48px)); margin-inline: auto; }
     .skip-link { position: fixed; top: -80px; left: 16px; z-index: 100; padding: 10px 14px; background: var(--cp-accent); color: var(--cp-accent-fg); }
     .skip-link:focus { top: 12px; }
     .site-header { position: sticky; top: 0; z-index: 50; border-bottom: 1px solid var(--cp-border); background: var(--cp-overlay); }
-    .nav { position: relative; min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-    .brand { display: flex; align-items: center; gap: 10px; color: var(--cp-text); text-decoration: none; font-weight: 750; letter-spacing: -0.02em; }
+    .nav { position: relative; min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+    .brand { display: flex; align-items: center; gap: 8px; color: var(--cp-text); text-decoration: none; font-weight: 600; }
     .brand-mark { width: 32px; height: 32px; object-fit: contain; }
     .brand-short { display: none; }
-    .nav-actions, .nav-links { display: flex; align-items: center; gap: 24px; }
+    .nav-actions, .nav-links { display: flex; align-items: center; gap: 18px; }
     .nav-links a, .mobile-menu a { color: var(--cp-text-muted); text-decoration: none; font-size: 0.875rem; font-weight: 600; }
     .nav-links a:hover, .mobile-menu a:hover { color: var(--cp-accent); }
-    .icon-button, .mobile-menu summary { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; border: 1px solid var(--cp-border); border-radius: 10px; background: var(--cp-surface); color: var(--cp-text); cursor: pointer; }
+    .nav-links .nav-source { padding: 8px 12px; border: 1px solid var(--cp-border-strong); border-radius: var(--cp-control-radius); color: var(--cp-text); }
+    .icon-button, .mobile-menu summary { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; border: 1px solid var(--cp-border); border-radius: var(--cp-control-radius); background: var(--cp-surface); color: var(--cp-text); cursor: pointer; }
     .mobile-menu { display: none; }
     section { padding: 80px 0; }
-    .hero { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); align-items: center; gap: 52px; padding: 64px 0 60px; }
-    .eyebrow { display: block; color: var(--cp-accent); font-size: 0.72rem; font-weight: 750; text-transform: uppercase; letter-spacing: 0.12em; }
-    h1 { margin: 18px 0 22px; font-size: clamp(2.75rem, 4.5vw, 4rem); font-weight: 750; line-height: 1.04; letter-spacing: -0.055em; }
+    .hero { position: relative; isolation: isolate; overflow: clip; padding: 76px 0 66px; }
+    .hero::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 34%; background: radial-gradient(ellipse at 72% 45%, var(--cp-glow), transparent 72%); }
+    .hero-layout { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); align-items: center; gap: 44px; }
+    .eyebrow { display: block; color: var(--cp-accent); font-size: 0.875rem; font-weight: 600; }
+    .hero-copy > .eyebrow { display: inline-block; padding: 4px 12px; border-radius: var(--cp-control-radius); background: var(--cp-accent-soft); }
+    h1 { margin: 16px 0 20px; font-size: clamp(2.5rem, 4.6vw, 3.75rem); line-height: 1.15; }
     h1 span { color: var(--cp-accent); }
     .hero-copy > p { max-width: 440px; margin-bottom: 0; font-size: 1.075rem; }
     .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-    .button { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 10px 18px; border: 1px solid var(--cp-border-strong); border-radius: 9px; color: var(--cp-text); background: var(--cp-surface); text-decoration: none; font-size: 0.9rem; font-weight: 650; transition: border-color 150ms, background-color 150ms; }
-    .button:hover { border-color: var(--cp-accent); }
+    .button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 16px; border: 1px solid var(--cp-border-strong); border-radius: var(--cp-control-radius); color: var(--cp-text); background: var(--cp-surface); text-decoration: none; font-size: 0.875rem; font-weight: 600; transition: border-color 150ms, background-color 150ms; }
+    .button:hover { border-color: var(--cp-accent); background: var(--cp-surface-soft); }
     .button.primary { border-color: var(--cp-accent); background: var(--cp-accent); color: var(--cp-accent-fg); }
     .button.primary:hover { border-color: var(--cp-accent-hover); background: var(--cp-accent-hover); }
     .hero-copy .hero-note { margin-top: 20px; font-size: 0.8rem; }
-    .portal-visual { position: relative; isolation: isolate; min-width: 0; margin: 0; }
-    .portal-visual::before { content: ""; position: absolute; z-index: -1; inset: -40px 0; background: radial-gradient(ellipse, var(--cp-glow), transparent 70%); }
-    .portal-window { overflow: hidden; border: 1px solid var(--cp-border); border-radius: 14px; background: var(--cp-surface); box-shadow: var(--cp-shadow); }
+    .portal-visual { min-width: 0; margin: 0; }
+    .portal-window { overflow: hidden; border: 1px solid var(--cp-border); border-radius: var(--cp-surface-radius); background: var(--cp-surface); box-shadow: var(--cp-shadow); }
     .window-bar { display: flex; align-items: center; gap: 7px; padding: 13px 18px; border-bottom: 1px solid var(--cp-border); background: var(--cp-surface-soft); }
     .window-dot { width: 7px; height: 7px; border: 1px solid var(--cp-border-strong); border-radius: 50%; }
-    .window-label { margin-left: auto; color: var(--cp-text-muted); font-size: 0.7rem; }
+    .window-label { margin-left: auto; color: var(--cp-text-muted); font-size: 0.7rem; font-weight: 650; letter-spacing: 0.09em; text-transform: uppercase; }
     .portal-main { padding: 24px; }
     .portal-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
     .portal-title h2 { margin: 0; font-size: 1.1rem; letter-spacing: -0.02em; }
@@ -111,29 +122,32 @@
     .mini-stat.highlight { border-color: var(--cp-accent); background: var(--cp-accent-soft); }
     .inventory-table { width: 100%; margin-top: 18px; border-collapse: collapse; text-align: left; font-size: 0.75rem; }
     .inventory-table th, .inventory-table td { padding: 12px 6px; border-bottom: 1px solid var(--cp-border); }
-    .inventory-table th { color: var(--cp-text-muted); font-weight: 600; }
+    .inventory-table th { color: var(--cp-text-muted); font-weight: 650; }
     .inventory-table td:first-child { font-weight: 600; }
-    .status { color: var(--cp-success); font-weight: 650; }
+    .status { display: inline-block; padding: 2px 7px; border-radius: 30px; background: var(--cp-surface-soft); color: var(--cp-text-muted); font-weight: 650; }
+    .status.collected { color: var(--cp-success); background: var(--cp-success-soft); }
     .preview-note { margin-top: 14px; color: var(--cp-text-muted); font-size: 0.75rem; text-align: center; }
-    .assurances { padding: 20px 0; border-block: 1px solid var(--cp-border); background: var(--cp-bg-elevated); }
-    .assurance-list { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; padding: 0; list-style: none; color: var(--cp-text-muted); font-size: 0.85rem; }
-    .assurance-list li::before { content: "+"; margin-right: 10px; color: var(--cp-accent); font-weight: 750; }
+    .assurances { border-block: 1px solid var(--cp-border); background: var(--cp-bg-elevated); }
+    .assurance-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-block: 0; padding: 0; list-style: none; color: var(--cp-text-muted); font-size: 0.85rem; font-weight: 600; }
+    .assurance-list li { display: flex; align-items: center; gap: 8px; padding: 17px 12px; }
+    .assurance-list li:not(:first-child) { border-inline-start: 1px solid var(--cp-border); }
+    .assurance-list li::before { content: ""; flex: 0 0 7px; height: 7px; border-radius: 50%; background: var(--cp-accent); }
     .section-heading { max-width: 660px; margin-bottom: 36px; }
     .section-heading h2 { margin: 12px 0 16px; }
     .section-heading p { margin-bottom: 0; }
     .feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-    .feature { padding: 26px; border: 1px solid var(--cp-border); border-radius: 12px; background: var(--cp-surface); }
-    .feature-number { display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 28px; border-radius: 10px; background: var(--cp-accent-soft); color: var(--cp-accent); font: 0.85rem Consolas, monospace; }
+    .feature { display: flex; flex-direction: column; padding: 24px; border: 1px solid var(--cp-border); border-radius: var(--cp-surface-radius); background: var(--cp-surface); }
+    .feature-number { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 24px; border-radius: var(--cp-control-radius); background: var(--cp-accent-soft); color: var(--cp-accent); font-size: 0.875rem; font-weight: 600; }
     .feature h3 { margin-bottom: 14px; }
     .feature p { margin-bottom: 20px; font-size: 0.95rem; }
-    .feature small { display: block; padding-top: 16px; border-top: 1px solid var(--cp-border); color: var(--cp-text-muted); font-size: 0.8rem; }
+    .feature small { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--cp-border); color: var(--cp-text-muted); font-size: 0.8rem; }
     .showcase { background: var(--cp-bg-elevated); border-block: 1px solid var(--cp-border); }
     .split { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 64px; align-items: center; }
     .split > * { min-width: 0; }
     .split h2 { margin: 14px 0 20px; }
     .text-link { font-weight: 650; font-size: 0.9rem; }
     .evidence-preview { margin: 0; }
-    .report { padding: 28px; border: 1px solid var(--cp-border); border-radius: 12px; background: var(--cp-surface); box-shadow: var(--cp-shadow); }
+    .report { padding: 28px; border: 1px solid var(--cp-border); border-radius: var(--cp-surface-radius); background: var(--cp-surface); box-shadow: var(--cp-shadow); }
     .report-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--cp-border); }
     .report-top strong { font-size: 1.1rem; }
     .badge { display: inline-block; width: fit-content; padding: 4px 9px; border: 1px solid var(--cp-border); border-radius: 6px; color: var(--cp-text-muted); background: var(--cp-surface-soft); font-size: 0.75rem; font-weight: 600; }
@@ -144,8 +158,8 @@
     .report dt { color: var(--cp-accent); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; }
     .report dd { margin: 4px 0 0; font-size: 0.9rem; }
     .coverage-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-    .engine { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 20px; border: 1px solid var(--cp-border); border-radius: 10px; background: var(--cp-surface); }
-    .engine:first-child { border-color: var(--cp-success); }
+    .engine { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px; border: 1px solid var(--cp-border); border-radius: var(--cp-surface-radius); background: var(--cp-surface); }
+    .engine:first-child { border-color: var(--cp-success); background: var(--cp-success-soft); }
     .engine strong { font-size: 0.95rem; }
     .coverage-note { max-width: 800px; margin: 24px 0 0; font-size: 0.85rem; }
     .architecture-section { border-top: 1px solid var(--cp-border); }
@@ -163,10 +177,11 @@
     .network-path span { display: block; color: var(--cp-text-muted); font-weight: 400; }
     .quickstart-section { border-top: 1px solid var(--cp-border); background: var(--cp-bg-elevated); }
     .prerequisites { color: var(--cp-text-muted); font-size: 0.85rem; }
-    .code-block { overflow: hidden; border: 1px solid var(--cp-border-strong); border-radius: 12px; background: var(--cp-surface); }
-    .code-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; border-bottom: 1px solid var(--cp-border); color: var(--cp-text-muted); font-size: 0.8rem; }
-    .copy-button { min-height: 44px; padding: 6px 10px; border: 0; border-radius: 6px; background: var(--cp-accent-soft); color: var(--cp-accent); cursor: pointer; font-size: 0.8rem; font-weight: 650; }
-    pre { margin: 0; padding: 22px; overflow-x: auto; color: var(--cp-text); font: 0.8rem/1.9 Consolas, "Courier New", monospace; }
+    .code-block { overflow: hidden; border: 1px solid var(--cp-terminal-border); border-radius: 12px; background: var(--cp-terminal-bg); color: var(--cp-terminal-text); box-shadow: var(--cp-shadow); }
+    .code-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; border-bottom: 1px solid var(--cp-terminal-border); background: var(--cp-terminal-bar); font-size: 0.8rem; }
+    .copy-button { min-height: 44px; padding: 6px 10px; border: 0; border-radius: 6px; background: var(--cp-terminal-button); color: var(--cp-terminal-accent); cursor: pointer; font-size: 0.8rem; font-weight: 650; }
+    .code-block :focus-visible { outline-color: var(--cp-terminal-accent); outline-offset: -3px; }
+    pre { margin: 0; padding: 22px; overflow-x: auto; font: 0.8rem/1.9 Consolas, "Courier New", monospace; }
     .setup-note { margin: 16px 0 0; font-size: 0.85rem; }
     .copy-status { margin: 8px 0 0; font-size: 0.8rem; }
     .copy-status:empty { display: none; }
@@ -177,11 +192,11 @@
     @media (max-width: 1050px) {
       .brand-full { display: none; }
       .brand-short { display: inline; }
-      .hero { gap: 28px; }
+      .hero-layout { gap: 28px; }
       .split { gap: 36px; }
       .coverage-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
-    @media (max-width: 800px) {
+    @media (max-width: 850px) {
       .nav { min-height: 68px; }
       .nav-links { display: none; }
       .nav-actions { gap: 10px; }
@@ -191,18 +206,21 @@
       .mobile-menu[open] summary { border-color: var(--cp-accent); }
       .mobile-menu nav { position: absolute; top: calc(100% + 8px); inset-inline: 0; display: grid; padding: 12px; border: 1px solid var(--cp-border-strong); border-radius: 12px; background: var(--cp-surface); box-shadow: var(--cp-shadow); }
       .mobile-menu a { padding: 12px; }
-      .hero { grid-template-columns: 1fr; gap: 36px; padding-block: 48px; }
+      .hero { padding-block: 48px; }
+      .hero::before { inset: 38% 0 0; }
+      .hero-layout { grid-template-columns: 1fr; gap: 36px; }
       .hero-copy > p { max-width: 580px; }
       h1 { font-size: clamp(2.5rem, 7vw, 3.5rem); }
       .hero-copy .hero-note { margin-bottom: 0; }
-      .portal-visual { width: min(100%, 580px); }
-      .portal-visual::before { inset: 0; }
+      .portal-visual { width: min(100%, 640px); }
       .feature-grid { grid-template-columns: 1fr; gap: 16px; }
       .feature-number { margin-bottom: 20px; }
       .split { grid-template-columns: 1fr; }
       .coverage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       section { padding-block: 60px; }
-      .assurance-list { justify-content: flex-start; }
+      .assurance-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .assurance-list li:nth-child(odd) { border-inline-start: 0; }
+      .assurance-list li:nth-child(n + 3) { border-top: 1px solid var(--cp-border); }
     }
     @media (max-width: 480px) {
       .shell { width: calc(100% - 32px); }
@@ -210,6 +228,7 @@
       .brand { gap: 6px; font-size: 0.9rem; }
       .brand-mark { width: 26px; height: 26px; }
       h1 { font-size: 2.5rem; }
+      h1 br { display: none; }
       .hero-copy > p { font-size: 1rem; }
       .portal-main { padding: 16px 12px; }
       .window-bar { padding-inline: 12px; }
@@ -242,7 +261,7 @@
         <nav class="nav-links" aria-label="Main navigation">
           <a href="#capabilities">Workflow</a><a href="#coverage">Coverage</a><a href="#architecture">Architecture</a><a href="#azure">Azure</a>
           <a href="https://github.com/prjelesi/DBMigrationAssist/tree/main/docs/current">Docs</a>
-          <a href="https://github.com/prjelesi/DBMigrationAssist">GitHub</a>
+          <a class="nav-source" href="https://github.com/prjelesi/DBMigrationAssist">GitHub <span aria-hidden="true">&nearr;</span></a>
         </nav>
         <button class="icon-button" id="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme"><span aria-hidden="true">&#9680;</span></button>
         <details class="mobile-menu" id="mobile-menu">
@@ -256,39 +275,41 @@
     </div>
   </header>
   <main id="main" tabindex="-1">
-    <section class="hero shell" id="top" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <span class="eyebrow">Evidence before migration</span>
-        <h1 id="hero-title">Know your estate.<br><span>Plan your migration.</span></h1>
-        <p>Bring database inventory, technical findings, and business context into one self-hosted assessment workspace, locally or on Azure.</p>
-        <div class="actions">
-          <a class="button primary" href="#quickstart">Run locally <span aria-hidden="true">&rarr;</span></a>
-          <a class="button" href="#capabilities">See how it works</a>
-        </div>
-        <p class="hero-note">Read-only metadata collection. Connected or offline.</p>
-      </div>
-      <figure class="portal-visual">
-        <div class="portal-window">
-          <div class="window-bar" aria-hidden="true"><i class="window-dot"></i><i class="window-dot"></i><i class="window-dot"></i><span class="window-label">Assessment workspace</span></div>
-          <div class="portal-main">
-            <div class="portal-title"><h2>Database inventory</h2><span>Northwind / Production</span></div>
-            <div class="stat-row">
-              <div class="mini-stat"><span>Databases</span><b>28</b></div>
-              <div class="mini-stat highlight"><span>Assessed</span><b>19</b></div>
-              <div class="mini-stat"><span>Engines</span><b>4</b></div>
-            </div>
-            <table class="inventory-table" aria-label="Illustrative database inventory">
-              <thead><tr><th scope="col">Database</th><th scope="col">Engine</th><th scope="col">Assessment</th></tr></thead>
-              <tbody>
-                <tr><td>orders-prod</td><td>PostgreSQL</td><td class="status">Collected</td></tr>
-                <tr><td>finance-core</td><td>Oracle</td><td>Pending</td></tr>
-                <tr><td>customer-360</td><td>SQL Server</td><td>Queued</td></tr>
-              </tbody>
-            </table>
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="shell hero-layout">
+        <div class="hero-copy">
+          <span class="eyebrow">Evidence before migration</span>
+          <h1 id="hero-title">Know your estate.<br> <span>Plan your migration.</span></h1>
+          <p>Bring database inventory, technical findings, and business context into one self-hosted assessment workspace, locally or on Azure.</p>
+          <div class="actions">
+            <a class="button primary" href="#quickstart">Run locally <span aria-hidden="true">&rarr;</span></a>
+            <a class="button" href="#capabilities">See how it works</a>
           </div>
+          <p class="hero-note">Read-only metadata collection. Connected or offline.</p>
         </div>
-        <figcaption class="preview-note">Illustrative workspace &middot; Sample data, not a live assessment</figcaption>
-      </figure>
+        <figure class="portal-visual">
+          <div class="portal-window">
+            <div class="window-bar" aria-hidden="true"><i class="window-dot"></i><i class="window-dot"></i><i class="window-dot"></i><span class="window-label">Assessment workspace</span></div>
+            <div class="portal-main">
+              <div class="portal-title"><h2>Database inventory</h2><span>Northwind / Production</span></div>
+              <div class="stat-row">
+                <div class="mini-stat"><span>Databases</span><b>28</b></div>
+                <div class="mini-stat highlight"><span>Assessed</span><b>19</b></div>
+                <div class="mini-stat"><span>Engines</span><b>4</b></div>
+              </div>
+              <table class="inventory-table" aria-label="Illustrative database inventory">
+                <thead><tr><th scope="col">Database</th><th scope="col">Engine</th><th scope="col">Assessment</th></tr></thead>
+                <tbody>
+                  <tr><td>orders-prod</td><td>PostgreSQL</td><td><span class="status collected">Collected</span></td></tr>
+                  <tr><td>finance-core</td><td>Oracle</td><td><span class="status">Pending</span></td></tr>
+                  <tr><td>customer-360</td><td>SQL Server</td><td><span class="status">Queued</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <figcaption class="preview-note">Illustrative workspace &middot; Sample data, not a live assessment</figcaption>
+        </figure>
+      </div>
     </section>
     <div class="assurances">
       <ul class="assurance-list shell" aria-label="Operating model">
