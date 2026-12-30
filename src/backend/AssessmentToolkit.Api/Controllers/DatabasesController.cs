@@ -1,6 +1,7 @@
 using AssessmentToolkit.Core.Entities;
 using AssessmentToolkit.Core.Enums;
 using AssessmentToolkit.Api.Services;
+using AssessmentToolkit.Api.Middleware;
 using AssessmentToolkit.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,7 @@ namespace AssessmentToolkit.Api.Controllers;
 
 [ApiController]
 [Route("api/databases")]
-public class DatabasesController(AssessmentDbContext db) : ControllerBase
+public class DatabasesController(AssessmentDbContext db, ProjectAccessService projectAccess) : ControllerBase
 {
     private static readonly string[] ImportHeaders =
         ["Name", "Engine", "Version", "HostName", "Port", "Criticality", "OwnerName", "Environment"];
@@ -253,9 +254,13 @@ public class DatabasesController(AssessmentDbContext db) : ControllerBase
     }
 
     [HttpPost("import")]
+    [ControllerProjectScope]
     [RequestSizeLimit(5_242_880)]
     public async Task<IActionResult> Import([FromForm] Guid projectId, IFormFile file)
     {
+        if (!await projectAccess.AuthorizeAsync(HttpContext, projectId, null, write: true))
+            return Forbid();
+
         if (file.Length == 0) return BadRequest(new { message = "The spreadsheet is empty." });
         if (file.Length > 5_242_880) return BadRequest(new { message = "The spreadsheet must not exceed 5 MB." });
         if (!new[] { ".xlsx", ".xls" }.Contains(Path.GetExtension(file.FileName), StringComparer.OrdinalIgnoreCase))

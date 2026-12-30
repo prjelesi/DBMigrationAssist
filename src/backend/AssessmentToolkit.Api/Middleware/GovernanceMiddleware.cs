@@ -7,6 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AssessmentToolkit.Api.Middleware;
 
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class ControllerProjectScopeAttribute : Attribute;
+
 public sealed class GovernanceMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(
@@ -31,6 +34,14 @@ public sealed class GovernanceMiddleware(RequestDelegate next)
 
             await next(context);
             await WriteAuditAsync(context, db, null, null);
+            return;
+        }
+
+        if (context.GetEndpoint()?.Metadata.GetMetadata<ControllerProjectScopeAttribute>() is not null)
+        {
+            await next(context);
+            var authorizedScope = context.Features.Get<AuthorizedProjectScope>();
+            await WriteAuditAsync(context, db, authorizedScope?.ProjectId, authorizedScope?.EnvironmentId);
             return;
         }
 

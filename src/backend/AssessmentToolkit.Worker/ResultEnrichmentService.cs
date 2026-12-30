@@ -1,3 +1,4 @@
+using AssessmentToolkit.Core.Entities;
 using AssessmentToolkit.Core.Enums;
 using AssessmentToolkit.Data;
 using Microsoft.EntityFrameworkCore;
@@ -8,11 +9,7 @@ namespace AssessmentToolkit.Worker;
 /// Polls for completed assessment results that have not yet been AI-enriched
 /// and triggers enrichment by calling the API's /api/ai/enrich/{resultId} endpoint.
 ///
-/// Detection heuristic: a result whose FindingJson does not contain the key
-/// "migrationPath" has not been through AI enrichment.
-///
-/// This is a best-effort service — if AI is not configured the API returns 400
-/// and the result is silently skipped until AI becomes available.
+/// If AI is not configured, the API returns 400 and the worker ends the current poll cycle.
 /// </summary>
 public sealed class ResultEnrichmentService(
     IDbContextFactory<AssessmentDbContext> dbFactory,
@@ -52,10 +49,9 @@ public sealed class ResultEnrichmentService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
 
         // Results from completed jobs that haven't been through AI enrichment yet.
-        // "migrationPath" is the key injected by the API's EnrichFinding endpoint.
         var unenriched = await db.Results
             .Where(r => r.Job.Status == JobStatus.Completed
-                     && !EF.Functions.JsonExists(r.FindingJson, "migrationPath"))
+                     && !EF.Functions.JsonExists(r.FindingJson, AssessmentResult.AiEnrichmentPropertyName))
             .Select(r => r.ResultId)
             .Take(10) // process in small batches per cycle
             .ToListAsync(ct);

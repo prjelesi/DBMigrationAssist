@@ -26,7 +26,8 @@ const testAi       = () => api.post('/api/ai/test').then(r => r.data);
 const STATUS_INDICATOR: Record<string, { color: string; glow: string; label: string }> = {
   Healthy:        { color: '#22c55e', glow: '#dcfce7', label: 'Healthy' },
   Connected:      { color: '#22c55e', glow: '#dcfce7', label: 'Connected' },
-  Running:        { color: '#22c55e', glow: '#dcfce7', label: 'Running' },
+  Unknown:        { color: '#f59e0b', glow: '#fef3c7', label: 'Unknown' },
+  Offline:        { color: '#ef4444', glow: '#fee2e2', label: 'Offline' },
   'Not Configured': { color: '#f59e0b', glow: '#fef3c7', label: 'Not Configured' },
   Error:          { color: '#ef4444', glow: '#fee2e2', label: 'Error' },
 };

@@ -22,6 +22,7 @@ public class AssessmentDbContext(DbContextOptions<AssessmentDbContext> options) 
 
     // System
     public DbSet<SystemConfig> SystemConfigs => Set<SystemConfig>();
+    public DbSet<WorkerHeartbeat> WorkerHeartbeats => Set<WorkerHeartbeat>();
     public DbSet<AppUser> AppUsers => Set<AppUser>();
     public DbSet<ProjectMembership> ProjectMemberships => Set<ProjectMembership>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
@@ -170,6 +171,8 @@ public class AssessmentDbContext(DbContextOptions<AssessmentDbContext> options) 
 
         // Schema: core — system config
         mb.Entity<SystemConfig>().ToTable("system_config", "core").HasKey(e => e.Key);
+        mb.Entity<WorkerHeartbeat>().ToTable("worker_heartbeat", "core")
+            .Property(e => e.Id).ValueGeneratedNever();
 
         // Schema: core — application users
         mb.Entity<AppUser>().ToTable("app_user", "core").HasKey(e => e.UserId);

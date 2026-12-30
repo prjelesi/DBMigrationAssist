@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { isAxiosError } from 'axios';
 import type {
   Agent, AgentJobSummary, AssessmentResult, Customer, DatabaseInstance,
   EvidenceReport, GeneratedReport, Project, ProjectEnvironment, ReportState,
@@ -59,6 +59,9 @@ export const registerAgent = (data: {
   projectId: string; environmentId?: string; name: string;
   allowedPlugins: string[]; pskMode: string; userPsk?: string; createdBy: string;
 }) => api.post('/api/agents', data).then(r => r.data);
+
+export const rotateAgentPsk = (agentId: string) =>
+  api.post(`/api/agents/${agentId}/rotate`).then(r => r.data);
 
 export const getAgentJobs = (agentId: string) =>
   api.get<AgentJobSummary[]>(`/api/agents/${agentId}/jobs`).then(r => r.data);
@@ -189,6 +192,8 @@ export const downloadEvidence = (id: string) =>
   api.get<Blob>(`/api/evidence/${id}/download`, { responseType: 'blob' }).then(r => r.data);
 export const reparseEvidence = (id: string) =>
   api.post(`/api/evidence/${id}/reparse`).then(r => r.data);
+export const isEvidenceUploadTooLarge = (error: unknown) =>
+  isAxiosError(error) && error.response?.status === 413;
 export const uploadEvidence = (
   projectId: string,
   databaseId: string | undefined,

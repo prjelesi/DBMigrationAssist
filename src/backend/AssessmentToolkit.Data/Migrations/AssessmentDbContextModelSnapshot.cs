@@ -63,6 +63,9 @@ namespace AssessmentToolkit.Data.Migrations
                     b.Property<int>("PskMode")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PskProtected")
+                        .HasColumnType("text");
+
                     b.Property<string>("PskSalt")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1003,6 +1006,19 @@ namespace AssessmentToolkit.Data.Migrations
                     b.HasIndex("QuestionnaireResponseId", "QuestionId");
 
                     b.ToTable("uploaded_report", "assessment");
+                });
+
+            modelBuilder.Entity("AssessmentToolkit.Core.Entities.WorkerHeartbeat", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("worker_heartbeat", "core");
                 });
 
             modelBuilder.Entity("AssessmentToolkit.Core.Entities.Agent", b =>

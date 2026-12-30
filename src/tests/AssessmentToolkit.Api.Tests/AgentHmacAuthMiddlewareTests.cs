@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.DataProtection;
 using Xunit;
 
 namespace AssessmentToolkit.Api.Tests;
@@ -128,6 +129,43 @@ public sealed class AgentHmacAuthMiddlewareTests
     }
 
     [Fact]
+    public async Task InvokeAsync_AcceptsProtectedPskWithoutConfiguredFallback()
+    {
+        await using var db = CreateDbContext();
+        var provider = new ServiceCollection()
+            .AddDataProtection()
+            .Services
+            .BuildServiceProvider()
+            .GetRequiredService<IDataProtectionProvider>();
+        var protectedPsk = provider
+            .CreateProtector("AssessmentToolkit.AgentPsk.v1")
+            .Protect(Psk);
+        var agent = new Agent
+        {
+            Name = "Agent with a protected PSK",
+            PskProtected = protectedPsk
+        };
+        db.Agents.Add(agent);
+        await db.SaveChangesAsync();
+
+        var nextCalled = false;
+        var middleware = new AgentHmacAuthMiddleware(_ =>
+        {
+            nextCalled = true;
+            return Task.CompletedTask;
+        });
+        var context = CreateSignedContext(
+            agent.AgentId,
+            agent.AgentId,
+            provider: provider);
+
+        await middleware.InvokeAsync(context, db);
+
+        Assert.True(nextCalled);
+        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+    }
+
+    [Fact]
     public async Task InvokeAsync_MissingNonce_ReturnsUnauthorized()
     {
         await using var db = CreateDbContext();
@@ -189,7 +227,8 @@ public sealed class AgentHmacAuthMiddlewareTests
         Guid? nonce = null,
         DateTimeOffset? timestamp = null,
         string method = "POST",
-        string routeSuffix = "heartbeat")
+        string routeSuffix = "heartbeat",
+        IDataProtectionProvider? provider = null)
     {
         var path = $"/api/agent/{routeAgentId}/{routeSuffix}";
         var timestampHeader = (timestamp ?? DateTimeOffset.UtcNow).ToString("O");
@@ -199,15 +238,17 @@ public sealed class AgentHmacAuthMiddlewareTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                [$"AgentPsk:{headerAgentId}"] = Psk
+                [$"AgentPsk:{headerAgentId}"] = provider is null ? Psk : null
             })
             .Build();
 
+        var services = new ServiceCollection()
+            .AddSingleton<IConfiguration>(configuration);
+        if (provider is not null)
+            services.AddSingleton(provider);
         var context = new DefaultHttpContext
         {
-            RequestServices = new ServiceCollection()
-                .AddSingleton<IConfiguration>(configuration)
-                .BuildServiceProvider()
+            RequestServices = services.BuildServiceProvider()
         };
         context.Request.Method = method;
         context.Request.Path = path;

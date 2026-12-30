@@ -78,7 +78,7 @@ Microsoft Entra federation is not part of the current authentication path.
 
 The middleware authenticates the agent ID from `X-Agent-Id` and requires it to match the `{agentId}` route value before database lookup or request processing. `X-Agent-Nonce` must contain a GUID included in the signature. The `(AgentId, Nonce)` primary key provides one-time replay rejection across API replicas; expired nonce rows are removed periodically after their timestamp can no longer pass validation.
 
-For manually registered agents, the API stores the raw PSK only in its in-memory configuration. The persisted salted hash cannot be used by the current verifier after an API restart. The platform-local agent is reprovisioned through its bootstrap flow, but manual agents require explicit PSK configuration or re-registration. Durable self-service key rotation is not implemented.
+For manually registered agents, the API stores a salted hash for integrity plus a Data Protection-encrypted copy of the raw PSK. The encrypted copy allows the middleware to verify existing agents after an API restart. Data Protection keys must be persisted across restarts and replicas. The Agents page can rotate a PSK; rotation immediately replaces the encrypted and hashed values and requires updating the agent bootstrap. The platform-local agent uses the same persisted protection flow and bootstrap reprovisioning.
 
 ### Worker
 
@@ -104,7 +104,7 @@ For manually registered agents, the API stores the raw PSK only in its in-memory
 | `Contributor` | Perform permitted project mutations. |
 | `Owner` | Contributor access plus membership administration, report approval and permanent project deletion. |
 
-Memberships may be project-wide or restricted to an environment. `GovernanceMiddleware`, controller filters and `ProjectAccessService` enforce many project/environment paths. Global system configuration, agent overview, AI provider/configuration, connection testing and report-instruction endpoints require the `Administrator` role. This is not a universal object-level authorization boundary: scope resolution is incomplete for questionnaire responses and graph edges, multipart evidence/import requests are not body-scoped by the middleware, and some creation and AI enrichment paths lack complete object-level checks. The current portal does not provide membership administration UI.
+Memberships may be project-wide or restricted to an environment. `GovernanceMiddleware`, controllers and `ProjectAccessService` enforce project/environment paths. Questionnaire responses, evidence, graph edges and inventory import resolve authorization in their controllers using bound inputs checked against stored records, not unrelated query parameters. Successful writes in those routes report the authorized scope to the audit middleware. Questionnaire and evidence lists filter by readable environments; graph operations and workbook import require project-wide membership. Global system configuration, agent overview, AI provider/configuration, connection testing and report-instruction endpoints require the `Administrator` role. This is not a universal object-level authorization boundary: other endpoints, including some creation and AI enrichment paths, still require review. The current portal does not provide membership administration UI.
 
 ## Governance and report integrity
 

@@ -1,6 +1,7 @@
 using AssessmentToolkit.Core.Entities;
 using AssessmentToolkit.Core.Enums;
 using AssessmentToolkit.Api.Services;
+using AssessmentToolkit.Api.Middleware;
 using AssessmentToolkit.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,8 @@ namespace AssessmentToolkit.Api.Controllers;
 [Route("api/questionnaires")]
 public class QuestionnairesController(
     AssessmentDbContext db,
-    IQuestionnaireTemplateLoader templateLoader) : ControllerBase
+    IQuestionnaireTemplateLoader templateLoader,
+    ProjectAccessService projectAccess) : ControllerBase
 {
     // ── Templates ────────────────────────────────────────────────────────
 
@@ -94,10 +96,19 @@ public class QuestionnairesController(
     // ── Responses ────────────────────────────────────────────────────────
 
     [HttpGet("responses")]
-    public async Task<IActionResult> ListResponses([FromQuery] Guid projectId) =>
-        Ok(await db.QuestionnaireResponses
+    [ControllerProjectScope]
+    public async Task<IActionResult> ListResponses([FromQuery] Guid projectId)
+    {
+        var environments = await projectAccess.GetReadableEnvironmentIdsAsync(HttpContext, projectId);
+        if (environments.Length == 0) return Forbid();
+
+        var responses = db.QuestionnaireResponses
             .AsNoTracking()
-            .Where(r => r.ProjectId == projectId)
+            .Where(r => r.ProjectId == projectId);
+        if (!environments.Contains(null))
+            responses = responses.Where(r => r.Database != null && environments.Contains(r.Database.EnvironmentId));
+
+        return Ok(await responses
             .OrderByDescending(r => r.UpdatedAt)
             .Select(r => new
             {
@@ -121,19 +132,27 @@ public class QuestionnairesController(
                 }
             })
             .ToListAsync());
+    }
 
     [HttpPost("responses")]
+    [ControllerProjectScope]
     public async Task<IActionResult> StartResponse([FromBody] StartResponseRequest req)
     {
-        var project = await db.Projects.FindAsync(req.ProjectId);
-        if (project is null) return BadRequest("Project not found.");
+        Guid? environmentId = null;
+        if (req.DatabaseId.HasValue)
+        {
+            var database = await db.Databases.AsNoTracking().FirstOrDefaultAsync(database =>
+                database.DatabaseId == req.DatabaseId && database.ProjectId == req.ProjectId);
+            if (database is null) return BadRequest("Database not found in this project.");
+            environmentId = database.EnvironmentId;
+        }
+        if (!await projectAccess.AuthorizeAsync(HttpContext, req.ProjectId, environmentId, write: true))
+            return Forbid();
+        if (!await db.Projects.AnyAsync(project => project.ProjectId == req.ProjectId))
+            return BadRequest("Project not found.");
 
         var template = await db.QuestionnaireTemplates.FindAsync(req.TemplateId);
         if (template is null) return BadRequest("Template not found.");
-
-        if (req.DatabaseId.HasValue && !await db.Databases.AnyAsync(database =>
-                database.DatabaseId == req.DatabaseId && database.ProjectId == req.ProjectId))
-            return BadRequest("Database not found in this project.");
 
         var existing = await db.QuestionnaireResponses
             .FirstOrDefaultAsync(r => r.ProjectId == req.ProjectId &&
@@ -157,8 +176,14 @@ public class QuestionnairesController(
     }
 
     [HttpGet("responses/{id:guid}")]
+    [ControllerProjectScope]
     public async Task<IActionResult> GetResponse(Guid id)
     {
+        var scope = await FindResponseScopeAsync(id);
+        if (scope is null) return NotFound();
+        if (!await projectAccess.AuthorizeAsync(HttpContext, scope.ProjectId, scope.EnvironmentId, write: false))
+            return Forbid();
+
         var r = await db.QuestionnaireResponses
             .AsNoTracking()
             .Where(r => r.ResponseId == id)
@@ -238,13 +263,17 @@ public class QuestionnairesController(
     };
 
     [HttpGet("responses/{id:guid}/attachments")]
+    [ControllerProjectScope]
     public async Task<IActionResult> ListAttachments(Guid id)
     {
-        if (!await db.QuestionnaireResponses.AnyAsync(response => response.ResponseId == id))
-            return NotFound();
+        var scope = await FindResponseScopeAsync(id);
+        if (scope is null) return NotFound();
+        if (!await projectAccess.AuthorizeAsync(HttpContext, scope.ProjectId, scope.EnvironmentId, write: false))
+            return Forbid();
 
         return Ok(await db.UploadedReports
-            .Where(report => report.QuestionnaireResponseId == id)
+            .Where(report => report.QuestionnaireResponseId == id && report.ProjectId == scope.ProjectId &&
+                (report.DatabaseId == null || report.DatabaseId == scope.DatabaseId))
             .OrderBy(report => report.UploadedAt)
             .Select(report => new
             {
@@ -262,13 +291,17 @@ public class QuestionnairesController(
     }
 
     [HttpPut("responses/{id:guid}/answers")]
+    [ControllerProjectScope]
     public async Task<IActionResult> SaveAnswers(Guid id, [FromBody] SaveAnswersRequest req)
     {
         var response = await db.QuestionnaireResponses
+            .Include(r => r.Database)
             .Include(r => r.Answers)
             .FirstOrDefaultAsync(r => r.ResponseId == id);
 
         if (response is null) return NotFound();
+        if (!await projectAccess.AuthorizeAsync(HttpContext, response.ProjectId, response.Database?.EnvironmentId, write: true))
+            return Forbid();
         if (response.Status == ResponseStatus.Submitted)
             return BadRequest("Cannot edit a submitted response.");
 
@@ -299,9 +332,11 @@ public class QuestionnairesController(
     }
 
     [HttpPost("responses/{id:guid}/submit")]
+    [ControllerProjectScope]
     public async Task<IActionResult> Submit(Guid id)
     {
         var response = await db.QuestionnaireResponses
+            .Include(r => r.Database)
             .Include(r => r.Template)
                 .ThenInclude(t => t.Sections)
                     .ThenInclude(s => s.Questions)
@@ -309,6 +344,8 @@ public class QuestionnairesController(
             .FirstOrDefaultAsync(r => r.ResponseId == id);
 
         if (response is null) return NotFound();
+        if (!await projectAccess.AuthorizeAsync(HttpContext, response.ProjectId, response.Database?.EnvironmentId, write: true))
+            return Forbid();
 
         var requiredQuestions = response.Template.Sections
             .SelectMany(s => s.Questions)
@@ -322,7 +359,8 @@ public class QuestionnairesController(
             .ToHashSet();
 
         var attachedQuestionIds = (await db.UploadedReports
-            .Where(report => report.QuestionnaireResponseId == id && report.QuestionId.HasValue)
+            .Where(report => report.QuestionnaireResponseId == id && report.QuestionId.HasValue &&
+                report.ProjectId == response.ProjectId && (report.DatabaseId == null || report.DatabaseId == response.DatabaseId))
             .Select(report => report.QuestionId!.Value)
             .ToListAsync())
             .ToHashSet();
@@ -342,6 +380,14 @@ public class QuestionnairesController(
         await db.SaveChangesAsync();
         return Ok(new { response.ResponseId, response.Status, response.SubmittedAt });
     }
+
+    private Task<ResponseScope?> FindResponseScopeAsync(Guid id) =>
+        db.QuestionnaireResponses.AsNoTracking().Where(response => response.ResponseId == id)
+            .Select(response => new ResponseScope(response.ProjectId, response.DatabaseId,
+                response.Database == null ? null : response.Database.EnvironmentId))
+            .FirstOrDefaultAsync(HttpContext.RequestAborted);
+
+    private sealed record ResponseScope(Guid ProjectId, Guid? DatabaseId, Guid? EnvironmentId);
 
     private static bool HasMeaningfulAnswer(string? value)
     {

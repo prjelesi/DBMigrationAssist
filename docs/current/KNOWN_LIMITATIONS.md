@@ -14,7 +14,7 @@ This document is part of the current system contract. Items listed here must not
 ## Authorization and audit
 
 - Project and environment membership authorization is implemented, but complete UI affordances for governance are absent.
-- Object-level scope resolution is incomplete for questionnaire-response and graph-edge ID routes, multipart evidence/import requests, and some global or creation APIs.
+- Object-level authorization is not universal. Some other creation and AI enrichment routes still lack complete checks, and environment-scoped API access is not supported consistently across the portal.
 - Successful non-authentication requests using methods other than GET, HEAD and OPTIONS are audited at the application layer. GET-side mutations such as agent job assignment are not audited.
 - Audit rows are not protected by database-enforced append-only permissions, tamper-evident chaining or external immutable retention.
 - Production rate limiting is not implemented.
@@ -23,8 +23,8 @@ This document is part of the current system contract. Items listed here must not
 
 - Seven plugin families are implemented, but only PostgreSQL has repository end-to-end coverage.
 - Other engines require testing against supported live versions, permissions and topology variants before production claims.
-- Manually registered raw PSKs live only in API process configuration; after restart they must be supplied explicitly or the agent must be re-registered.
-- Durable agent key storage, rotation and acknowledgement workflows are not implemented.
+- Manually registered PSKs are encrypted at rest with ASP.NET Data Protection and can be rotated from the Agents page.
+- Agent PSK recovery and acknowledgement depend on persistent Data Protection keys and are not backed by external key-vault storage.
 - Offline collector results are validated structurally but are not cryptographically signed and are marked `Unverified`.
 - Controlled-media transfer, collector code signing and offline package integrity remain operational responsibilities outside the application.
 
